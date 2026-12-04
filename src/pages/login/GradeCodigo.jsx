@@ -32,13 +32,13 @@ function soltarParticulas(palco) {
 // componente só coleta os dígitos e desenha o estado que a página informar.
 //   estado: 'digitando' | 'verificando' | 'falha' | 'bloqueado' | 'fundindo' | 'verificado'
 //   recusa: { grupos: [índices], n } — cada novo n pinta de vermelho, treme e limpa essas grades
-export default function GradeCodigo({ rotulos, estado, recusa, aoCompletar, aoDigitar }) {
+export default function GradeCodigo({ rotulos, estado, recusa, pausada, aoCompletar, aoDigitar }) {
   const total = rotulos.length * TAMANHO
   const [digitos, setDigitos] = useState(() => Array(total).fill(''))
   const [erradas, setErradas] = useState([])
   const palcoRef = useRef(null)
   const campos = useRef([])
-  const travado = erradas.length > 0 || !['digitando', 'falha'].includes(estado)
+  const travado = pausada || erradas.length > 0 || !['digitando', 'falha'].includes(estado)
 
   const focar = (i) => campos.current[i]?.focus({ preventScroll: true })
 

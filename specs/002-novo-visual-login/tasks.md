@@ -71,17 +71,17 @@ servidor ou no sync.
   Supabase.
   *Verificar:* registrar o resultado de cada cenário.
 
-- [ ] **T012 — Teste manual com conta real (Gelson)** — obrigatório antes do merge
-  - [ ] e-mail e senha errados mostram erro e permitem tentar de novo;
-  - [ ] e-mail e senha certos → "Código enviado!" → código no WhatsApp com o celular parcialmente
+- [x] **T012 — Teste manual com conta real (Gelson)** — obrigatório antes do merge (aprovado em 04/12/2026, commit d2520b9)
+  - [x] e-mail e senha errados mostram erro e permitem tentar de novo;
+  - [x] e-mail e senha certos → "Código enviado!" → código no WhatsApp com o celular parcialmente
         oculto correto;
-  - [ ] um código errado (grade vermelha, limpa) e em seguida o certo → comemoração → portal;
-  - [ ] reenviar código após a contagem e entrar com o novo;
-  - [ ] 5 códigos errados são recusados e a 6ª tentativa bloqueia, mostrando como pedir outro;
-  - [ ] recuperação: errar só o do WhatsApp, corrigir, definir senha nova e entrar com ela;
-  - [ ] sair; abrir `/historico` sem sessão e cair nele após o login;
-  - [ ] recarregar logado e ver o aviso de sessão expirada;
-  - [ ] repetir a entrada no celular.
+  - [x] um código errado (grade vermelha, limpa) e em seguida o certo → comemoração → portal;
+  - [x] reenviar código após a contagem e entrar com o novo;
+  - [x] 5 códigos errados são recusados e a 6ª tentativa bloqueia, mostrando como pedir outro;
+  - [x] recuperação: errar só o do WhatsApp, corrigir, definir senha nova e entrar com ela;
+  - [x] sair; abrir `/historico` sem sessão e cair nele após o login;
+  - [x] recarregar logado e ver o aviso de sessão expirada;
+  - [x] repetir a entrada no celular.
 
 ## Ordem
 

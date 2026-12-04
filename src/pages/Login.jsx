@@ -57,7 +57,7 @@ function Aviso({ texto, tom = 'erro' }) {
 const Link = ({ children, ...props }) => <button type="button" className="vpl-link" {...props}>{children}</button>
 
 // Tela de código (acesso e recuperação): cabeçalho, grade e o que fazer quando algo não dá certo.
-function TelaCodigo({ codigo, titulo, destaque, texto, sucesso, rotulos, aoCompletar, aoDigitar, links }) {
+function TelaCodigo({ codigo, pausada, titulo, destaque, texto, sucesso, rotulos, aoCompletar, aoDigitar, links }) {
   const verificado = codigo.estado === 'verificado'
   const comemorando = verificado || codigo.estado === 'fundindo'
   return (
@@ -70,7 +70,7 @@ function TelaCodigo({ codigo, titulo, destaque, texto, sucesso, rotulos, aoCompl
         <p className="mt-2 text-xs text-neutral-400">{verificado ? sucesso[2] : texto}</p>
       </div>
       <form onSubmit={(e) => e.preventDefault()} autoComplete="off" noValidate>
-        <GradeCodigo rotulos={rotulos} estado={codigo.estado} recusa={codigo.recusa} aoCompletar={aoCompletar} aoDigitar={aoDigitar} />
+        <GradeCodigo rotulos={rotulos} estado={codigo.estado} recusa={codigo.recusa} pausada={pausada} aoCompletar={aoCompletar} aoDigitar={aoDigitar} />
       </form>
       <p role="status" className="mt-3.5 min-h-[18px] text-center text-xs font-semibold text-neutral-300">
         {codigo.estado === 'verificando' ? 'Verificando...' : ''}
@@ -78,7 +78,7 @@ function TelaCodigo({ codigo, titulo, destaque, texto, sucesso, rotulos, aoCompl
       {!comemorando && (
         <>
           <p role="alert" className="text-center text-xs font-semibold text-red-400">{codigo.mensagem}</p>
-          {codigo.estado === 'falha' && codigo.codigos && <Link onClick={() => aoCompletar(codigo.codigos)}>Tentar de novo</Link>}
+          {!pausada && codigo.estado === 'falha' && codigo.codigos && <Link onClick={() => aoCompletar(codigo.codigos)}>Tentar de novo</Link>}
           {links}
         </>
       )}
@@ -237,8 +237,9 @@ export default function Login({ notice = null }) {
 
   // Passo 2: confere o código recebido por WhatsApp.
   async function conferirAcesso(codigos) {
+    // Durante o reenvio o desafio vai mudar: conferir agora descartaria o código recém-enviado.
+    if (reenvioRef.current) return
     const id = novoPedido()
-    setReenviando(false)
     setCodigo({ ...CODIGO_INICIAL, estado: 'verificando' })
     const resposta = await chamar('login-verify', { challenge_id: desafio?.challengeId, code: codigos[0] })
     if (!vale(id)) return
@@ -300,7 +301,7 @@ export default function Login({ notice = null }) {
   function renderTela(atual) {
     if (atual === 'twofa') {
       return (
-        <TelaCodigo key={rodada} codigo={codigo} titulo="Verifique seu" destaque="acesso"
+        <TelaCodigo key={rodada} codigo={codigo} pausada={reenviando} titulo="Verifique seu" destaque="acesso"
           texto={<>Enviamos um código de 6 dígitos por WhatsApp para <strong className="text-white">{desafio?.phoneHint}</strong>. Ele vale por 5 minutos.</>}
           sucesso={['Verificado com', 'sucesso', 'Seu acesso foi confirmado.']}
           rotulos={['Código do WhatsApp']} aoCompletar={conferirAcesso}
