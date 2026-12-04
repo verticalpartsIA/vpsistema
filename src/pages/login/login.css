@@ -1,0 +1,188 @@
+/* Estilos da tela de login (specs/002-novo-visual-login). Tudo sob .vp-login para não vazar para o
+   restante do portal; os @keyframes levam o prefixo vpl-. */
+
+.vp-login {
+  --vpl-saida: cubic-bezier(0.22, 1, 0.36, 1);
+  --vpl-quinta: cubic-bezier(0.65, 0, 0.35, 1);
+  --vpl-desfoque: 24px;
+  position: relative;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background: #050505;
+  color: #fafafa;
+}
+
+/* ── Fundo ── */
+.vp-login .vpl-fundo {
+  position: fixed; inset: 0; pointer-events: none; overflow: hidden;
+  background: radial-gradient(circle at 54% 46%, #121212 0%, #050505 62%, #020202 100%);
+}
+.vp-login .vpl-fundo svg { width: 100%; height: 100%; display: block; }
+.vp-login .vpl-vinheta {
+  position: fixed; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, transparent 32%, rgba(3, 3, 3, 0.74) 100%);
+}
+
+/* ── Cartão ── */
+.vp-login .vpl-palco {
+  position: relative; z-index: 10; min-height: 100vh; width: 100%;
+  display: flex; align-items: center; justify-content: center; padding: 28px 16px;
+}
+.vp-login .vpl-casca { position: relative; width: min(440px, 92vw); }
+.vp-login .vpl-halo {
+  position: absolute; inset: -18px; z-index: -1; border-radius: 32px; filter: blur(28px); pointer-events: none;
+  background: radial-gradient(circle at 65% 38%, rgba(245, 196, 0, 0.22) 0%, rgba(224, 178, 0, 0.08) 44%, transparent 72%);
+}
+.vp-login .vpl-cartao { position: relative; width: 100%; min-height: 400px; transition: transform 0.18s ease-out; }
+.vp-login .vpl-vidro {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+  background: linear-gradient(145deg, rgba(21, 21, 21, 0.56) 0%, rgba(14, 14, 14, 0.66) 55%, rgba(10, 10, 10, 0.76) 100%);
+  -webkit-backdrop-filter: blur(var(--vpl-desfoque)) saturate(150%);
+  backdrop-filter: blur(var(--vpl-desfoque)) saturate(150%);
+}
+.vp-login .vpl-vidro::before {
+  content: ''; position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse at 76% 32%, rgba(245, 196, 0, 0.16) 0%, rgba(224, 178, 0, 0.05) 38%, transparent 68%),
+    linear-gradient(135deg, rgba(255, 245, 199, 0.09) 0%, transparent 45%, rgba(245, 196, 0, 0.06) 100%);
+}
+.vp-login .vpl-borda { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; overflow: visible; }
+.vp-login .vpl-contorno { fill: none; stroke: url(#vplContorno); stroke-width: 1.35; filter: drop-shadow(0 0 6px rgba(245, 196, 0, 0.38)); }
+
+/* Duas luzes opostas: com pathLength=1000, o ciclo de 500 do tracejado desenha sempre duas. As três
+   camadas de comprimentos diferentes, centradas no mesmo ponto, esmaecem as pontas. */
+.vp-login .vpl-luz { fill: none; stroke: #fff; stroke-linecap: round; animation: vpl-orbita 7s linear infinite; }
+.vp-login .vpl-luz-cauda { stroke-width: 1.4; stroke-opacity: 0.3; stroke-dasharray: 150 350; --vpl-inicio: 0px; }
+.vp-login .vpl-luz-meio { stroke-width: 1.8; stroke-opacity: 0.55; stroke-dasharray: 96 404; --vpl-inicio: -27px; }
+.vp-login .vpl-luz-nucleo { stroke-width: 2.4; stroke-dasharray: 44 456; --vpl-inicio: -53px; filter: drop-shadow(0 0 4px #fff); }
+@keyframes vpl-orbita {
+  from { stroke-dashoffset: var(--vpl-inicio); }
+  to { stroke-dashoffset: calc(var(--vpl-inicio) - 1000px); }
+}
+
+/* ── Peças dos cantos e onda ── */
+.vp-login .vpl-peca { position: absolute; width: 60px; height: 60px; z-index: 30; pointer-events: none; transition: transform 0.4s var(--vpl-saida), filter 0.28s ease; }
+.vp-login .vpl-peca-cima { top: 0; left: 0; }
+.vp-login .vpl-peca-baixo { right: 0; bottom: 0; }
+.vp-login .vpl-peca > div { position: absolute; inset: 0; transition: opacity 0.24s ease; }
+.vp-login .vpl-peca-vidro { background: linear-gradient(135deg, rgba(36, 36, 36, 0.62) 0%, rgba(13, 13, 13, 0.78) 100%); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); }
+.vp-login .vpl-peca-aceso { background: linear-gradient(135deg, #ffea8a 0%, #f5c400 45%, #c99e00 100%); opacity: 0; }
+.vp-login .vpl-peca svg { position: relative; z-index: 3; width: 100%; height: 100%; display: block; overflow: visible; }
+.vp-login .vpl-peca.is-voando { filter: drop-shadow(0 0 14px rgba(245, 196, 0, 0.95)) drop-shadow(0 0 30px rgba(224, 178, 0, 0.65)); }
+.vp-login .vpl-peca.is-voando .vpl-peca-aceso { opacity: 1; }
+
+.vp-login .vpl-ondas { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 18; }
+.vp-login .vpl-onda {
+  position: absolute; top: 50%; left: 50%; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%;
+  border: 5px solid rgba(255, 212, 0, 0.95); opacity: 0;
+  background: radial-gradient(circle, rgba(245, 196, 0, 0.22) 0%, transparent 65%);
+  animation: vpl-onda 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes vpl-onda { 0% { opacity: 0.95; transform: scale(0.2); } 35% { opacity: 0.78; } 100% { opacity: 0; transform: scale(3); } }
+
+/* ── Telas ── */
+.vp-login .vpl-conteudo { position: relative; z-index: 15; padding: 36px 34px 30px; }
+.vp-login .vpl-tela { transition: opacity 0.24s ease, transform 0.28s var(--vpl-saida); animation: vpl-surge 0.3s ease; }
+.vp-login .vpl-tela.is-saindo { opacity: 0; transform: scale(0.97); pointer-events: none; }
+@keyframes vpl-surge { from { opacity: 0; transform: scale(0.97); } }
+.vp-login .vpl-cabecalho { padding-left: 38px; margin-bottom: 24px; }
+
+.vp-login .vpl-campo {
+  position: relative; display: flex; align-items: center; border-radius: 10px;
+  background: rgba(17, 17, 17, 0.62); border: 1px solid rgba(161, 161, 161, 0.18);
+  transition: border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+}
+.vp-login .vpl-campo:hover { border-color: rgba(245, 196, 0, 0.38); }
+.vp-login .vpl-campo:focus-within { background: rgba(21, 21, 21, 0.84); border-color: rgba(245, 196, 0, 0.82); box-shadow: 0 0 0 3px rgba(245, 196, 0, 0.16); }
+.vp-login .vpl-campo input { width: 100%; background: transparent; border: none; outline: none; color: #f4f4f4; font-size: 13.5px; padding: 11px 38px; }
+.vp-login .vpl-campo input::placeholder { color: rgba(161, 161, 161, 0.5); }
+
+.vp-login .vpl-link { display: block; margin: 12px auto 0; font-size: 12px; font-weight: 600; color: #a1a1a1; cursor: pointer; transition: color 0.2s ease; }
+.vp-login .vpl-link:hover:not(:disabled) { color: #ffd400; }
+.vp-login .vpl-link:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* ── Botão ── */
+.vp-login .vpl-botao {
+  position: relative; overflow: hidden; width: 100%; padding: 12px 20px; margin-top: 20px;
+  display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; cursor: pointer;
+  border: 1px solid rgba(255, 234, 138, 0.45); background: linear-gradient(90deg, #f5c400 0%, #e0b200 50%, #f5c400 100%);
+  color: #070707; font-weight: 700; font-size: 14px;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.5);
+  transition: transform 0.22s var(--vpl-saida), filter 0.22s ease;
+}
+.vp-login .vpl-botao:hover:not(:disabled) { transform: translateY(-1.5px); filter: brightness(1.06); }
+.vp-login .vpl-botao:active:not(:disabled) { transform: scale(0.99); }
+.vp-login .vpl-botao:disabled { cursor: progress; }
+.vp-login .vpl-botao::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -45%; width: 35%; opacity: 0; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.75), transparent); transform: skewX(-18deg);
+}
+.vp-login .vpl-botao:hover:not(:disabled)::after { animation: vpl-reflexo 0.75s ease-out; }
+@keyframes vpl-reflexo { 0% { left: -45%; opacity: 1; } 100% { left: 125%; opacity: 1; } }
+.vp-login .vpl-girando { width: 15px; height: 15px; border-radius: 50%; border: 2px solid rgba(7, 7, 7, 0.25); border-top-color: #070707; animation: vpl-gira 0.7s linear infinite; }
+@keyframes vpl-gira { to { transform: rotate(360deg); } }
+
+/* ── Códigos ── */
+.vp-login .vpl-selo { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: 0 auto 12px; border-radius: 12px; background: rgba(18, 18, 18, 0.6); border: 1px solid rgba(163, 163, 163, 0.22); color: #f5c400; transition: color 0.3s ease, border-color 0.3s ease; }
+.vp-login .is-verificado .vpl-selo { color: #4ade80; border-color: rgba(74, 222, 128, 0.5); }
+.vp-login .vpl-destaque { color: #f5c400; }
+.vp-login .is-verificado .vpl-destaque { color: #4ade80; }
+
+.vp-login .vpl-codigos { --vpl-celula: 52px; --vpl-vao: 28px; position: relative; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.vp-login .vpl-codigos.is-duplo { --vpl-celula: 44px; --vpl-vao: 20px; }
+.vp-login .vpl-rotulo { font-size: 11.5px; font-weight: 500; color: #d4d4d4; text-align: center; margin-bottom: 8px; transition: opacity 0.25s ease; }
+.vp-login .vpl-grade { position: relative; display: grid; margin: 0 auto; grid-template-columns: repeat(3, var(--vpl-celula)); grid-auto-rows: var(--vpl-celula); gap: var(--vpl-vao); width: calc(var(--vpl-celula) * 3 + var(--vpl-vao) * 2); }
+.vp-login .vpl-celula { position: relative; z-index: 2; transition: transform 0.38s var(--vpl-quinta), opacity 0.2s ease; }
+.vp-login .vpl-celula input { width: 100%; height: 100%; text-align: center; border-radius: 12px; outline: none; background: #141414; border: 1px solid rgba(163, 163, 163, 0.25); color: #fff; font-size: 19px; font-weight: 700; transition: border-color 0.2s ease, color 0.2s ease; }
+.vp-login .vpl-celula input:focus { border-color: #f5c400; box-shadow: 0 0 0 3px rgba(245, 196, 0, 0.18); }
+.vp-login .vpl-celula svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; }
+.vp-login .vpl-celula rect { fill: none; stroke: #ffd400; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 28 72; animation: vpl-celula 1.4s linear infinite; }
+.vp-login .vpl-celula.is-cheia svg { opacity: 1; }
+@keyframes vpl-celula { to { stroke-dashoffset: -100; } }
+
+.vp-login .vpl-traco { position: absolute; z-index: 1; background: rgba(245, 196, 0, 0.6); transform: scale(0); transition: transform 0.22s ease, opacity 0.2s ease; }
+.vp-login .vpl-traco-h { height: 2px; width: var(--vpl-vao); transform-origin: left; left: calc(var(--c) * (var(--vpl-celula) + var(--vpl-vao)) + var(--vpl-celula)); top: calc(var(--r) * (var(--vpl-celula) + var(--vpl-vao)) + var(--vpl-celula) / 2 - 1px); }
+.vp-login .vpl-traco-v { width: 2px; height: var(--vpl-vao); transform-origin: top; left: calc(var(--c) * (var(--vpl-celula) + var(--vpl-vao)) + var(--vpl-celula) / 2 - 1px); top: var(--vpl-celula); }
+.vp-login .vpl-traco.is-ligado { transform: scale(1); }
+
+.vp-login .vpl-grade.is-errada { animation: vpl-treme 0.45s ease; }
+.vp-login .vpl-grade.is-errada input { border-color: #ef4444; color: #fca5a5; background: #1f1011; }
+.vp-login .vpl-grade.is-errada svg { opacity: 0; }
+.vp-login .vpl-grade.is-errada .vpl-traco { background: rgba(239, 68, 68, 0.75); }
+@keyframes vpl-treme { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-9px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(4px); } }
+
+.vp-login .is-fundindo input, .vp-login .is-verificado .vpl-celula input { color: transparent; }
+.vp-login .is-fundindo .vpl-traco, .vp-login .is-fundindo .vpl-rotulo,
+.vp-login .is-verificado .vpl-traco, .vp-login .is-verificado .vpl-rotulo,
+.vp-login .is-verificado .vpl-celula { opacity: 0; }
+
+.vp-login .vpl-feito, .vp-login .vpl-anel { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 14px; pointer-events: none; opacity: 0; }
+.vp-login .vpl-feito { z-index: 3; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #101a12; border: 1.5px solid #22c55e; color: #fff; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6); }
+.vp-login .vpl-feito path { stroke-dasharray: 30; stroke-dashoffset: 30; transition: stroke-dashoffset 0.4s ease 0.12s; }
+.vp-login .vpl-feito::after { content: ''; position: absolute; top: -10px; bottom: -10px; width: 18px; left: -40px; background: rgba(255, 255, 255, 0.35); transform: skewX(-20deg); }
+.vp-login .vpl-anel { border: 1.5px solid rgba(74, 222, 128, 0.7); }
+.vp-login .is-verificado .vpl-feito { opacity: 1; }
+.vp-login .is-verificado .vpl-feito path { stroke-dashoffset: 0; }
+.vp-login .is-verificado .vpl-feito::after { animation: vpl-brilho 0.5s ease 0.5s; }
+.vp-login .is-verificado .vpl-anel { animation: vpl-anel 0.75s ease-out forwards; }
+@keyframes vpl-brilho { to { left: 80px; } }
+@keyframes vpl-anel { 0% { opacity: 1; transform: scale(0.8); } 100% { opacity: 0; transform: scale(2.8); } }
+.vp-login .vpl-particula { position: absolute; left: 50%; top: 50%; z-index: 4; pointer-events: none; }
+
+/* ── Celular: versão leve ── */
+@media (max-width: 640px), (pointer: coarse) {
+  .vp-login { --vpl-desfoque: 10px; }
+  .vp-login .vpl-halo { display: none; }
+  .vp-login .vpl-luz-nucleo { filter: none; }
+  .vp-login .vpl-peca > .vpl-peca-vidro { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (max-width: 440px) {
+  .vp-login .vpl-conteudo { padding: 32px 22px 26px; }
+  .vp-login .vpl-cabecalho { padding-left: 34px; }
+}
+
+/* ── Movimento reduzido ── */
+@media (prefers-reduced-motion: reduce) {
+  .vp-login *, .vp-login *::before, .vp-login *::after { animation: none !important; transition: none !important; }
+  .vp-login .vpl-luz { stroke-dashoffset: var(--vpl-inicio); }
+}
