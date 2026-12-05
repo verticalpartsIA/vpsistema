@@ -1,6 +1,6 @@
-# CODEOWNERS — exige revisão humana para mudar a constituição do projeto.
-# A branch protection da main já exige 1 aprovação para qualquer PR (necessariamente do
-# gelsonsimoes, já que a verticalpartsIA não pode aprovar os próprios PRs). Esta linha só
-# deixa explícito, pra quem olhar o repositório, qual é o motivo: o CLAUDE.md é a
-# constituição do vpsistema e precisa da revisão dele especificamente.
+# CODEOWNERS — indica quem responde pela constituição do projeto.
+# Desde 04/12/2026 a branch protection da main continua exigindo pull request, mas não exige mais
+# aprovação mínima (decisão do Gelson: operar só com a conta verticalpartsIA). De 26/10/2026 até
+# essa data era obrigatória 1 aprovação do gelsonsimoes. A opção "Require review from Code Owners"
+# pode continuar valendo para a linha abaixo: o CLAUDE.md é a constituição do vpsistema.
 /CLAUDE.md @gelsonsimoes
