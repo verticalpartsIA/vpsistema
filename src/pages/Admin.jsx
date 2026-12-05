@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { logActivity } from '../lib/activityLog'
+import { diffModuleBlocks, saveModuleBlocks } from '../lib/moduleBlocks'
 import {
   ArrowLeft, UserPlus, Search, Loader2, AlertCircle,
   CheckCircle, XCircle, User, X, Send, Shield, Globe, Camera, Pencil,
@@ -55,6 +56,9 @@ function slugifyDept(dept) {
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 }
+
+// Colunas da tabela de colaboradores (as linhas que atravessam a tabela usam)
+const TABLE_COLUMNS = 7
 
 // celular é guardado só com dígitos — formata (DD) 9DDDD-DDDD pra exibição;
 // número fora do padrão de 11 dígitos (DDD + celular) cai pro valor cru.
@@ -115,6 +119,9 @@ export default function Admin({ onBack }) {
   const [permValues,    setPermValues]    = useState('nenhum') // valores R$: 'nenhum' | 'todos'
   const [permSlugs,     setPermSlugs]     = useState([])     // slugs marcados ([] = acesso pleno)
   const [permFull,      setPermFull]      = useState(true)   // toggle "acesso total"
+  const [origBlocked,   setOrigBlocked]   = useState([])     // bloqueios no banco (inclui sistemas inativos)
+  const [permLoadError, setPermLoadError] = useState(null)   // sem o estado atual não se pode salvar
+  const permRequest = useRef(0)                              // descarta resposta de uma janela anterior
   const [permLoading,   setPermLoading]   = useState(false)
   const [permSaving,    setPermSaving]    = useState(false)
   const [permMsg,       setPermMsg]       = useState(null)
@@ -337,34 +344,47 @@ export default function Admin({ onBack }) {
     if (error) {
       setActionMsg({ type: 'error', text: error.message || `Erro ao atualizar ${u.name}.` })
     } else {
-      // Mini-relatório: abre na inativação, fecha na reativação
-      if (!newStatus) {
-        await supabase.from('profile_inactivations').insert({
-          user_id: u.id,
-          motivo: inactReason,
-          observacao: inactNote.trim() || null,
-          devolucoes,
-          inativado_por: myId,
-        })
-      } else if (lastInact) {
-        await supabase.from('profile_inactivations')
-          .update({ reativado_em: new Date().toISOString(), reativado_por: myId })
-          .eq('id', lastInact.id)
-      }
+      // Mini-relatório: abre na inativação, fecha na reativação. O status já
+      // mudou; se o registro falhar, a tela avisa em vez de dizer que deu certo.
+      const { error: reportErr } = !newStatus
+        ? await supabase.from('profile_inactivations').insert({
+            user_id: u.id,
+            motivo: inactReason,
+            observacao: inactNote.trim() || null,
+            devolucoes,
+            inativado_por: myId,
+          })
+        : await supabase.from('profile_inactivations')
+            .update({ reativado_em: new Date().toISOString(), reativado_por: myId })
+            .eq('user_id', u.id)
+            .is('reativado_em', null)
       setUsers(prev => prev.map(p => p.id === u.id ? { ...p, is_active: newStatus } : p))
       const pendentes = devolucoes.filter(d => d.status === 'pendente').map(d => d.item)
       logActivity({
         action: newStatus ? 'reactivate_user' : 'deactivate_user',
         target: u.email || u.name,
-        details: newStatus
-          ? { nome: u.name, motivo_anterior: REASON_LABEL[lastInact?.motivo] || '—' }
-          : {
-              nome: u.name,
-              motivo: REASON_LABEL[inactReason],
-              ...(inactReason === 'demissao' ? { devolucoes_pendentes: pendentes.length ? pendentes.join(', ') : 'nenhuma' } : {}),
-              ...(inactNote.trim() ? { observacao: inactNote.trim() } : {}),
-            },
+        details: {
+          ...(newStatus
+            ? { nome: u.name, motivo_anterior: REASON_LABEL[lastInact?.motivo] || '—' }
+            : {
+                nome: u.name,
+                motivo: REASON_LABEL[inactReason],
+                ...(inactReason === 'demissao' ? { devolucoes_pendentes: pendentes.length ? pendentes.join(', ') : 'nenhuma' } : {}),
+                ...(inactNote.trim() ? { observacao: inactNote.trim() } : {}),
+              }),
+          ...(reportErr ? { registro_da_inativacao: 'falhou' } : {}),
+        },
       })
+      if (reportErr) {
+        // Fica na tela até a próxima ação: quem inativou precisa anotar.
+        setActionMsg({
+          type: 'error',
+          text: newStatus
+            ? `${u.name} foi reativado, mas o registro da inativação não foi encerrado: ${reportErr.message}`
+            : `${u.name} foi desativado, mas o motivo e as devoluções não foram gravados: ${reportErr.message}`,
+        })
+        return
+      }
       setActionMsg({
         type: 'success',
         text: `${u.name} foi ${newStatus ? 'reativado' : 'desativado'}.`
@@ -472,6 +492,10 @@ export default function Admin({ onBack }) {
   }
 
   async function openPerms(u, focus = null) {
+    const request = ++permRequest.current
+    setPermLoading(true)
+    setPermLoadError(null)
+    setPermMsg(null)
     setFocusSystem(focus)
     setPermUser(u)
     setPermLevel(u.level || 'Colaborador')
@@ -480,31 +504,31 @@ export default function Admin({ onBack }) {
     setPermPower(u.power_level || '')
     setPermValues(u.values_access || 'nenhum')
     setOpenSystems(new Set(focus ? [focus] : [])); setOpenModules(new Set())
-    const [{ data: grants }, { data: valex }] = await Promise.all([
+    setNewSub(emptySub); setSubMsg(null)
+    const [grants, valex, blocks] = await Promise.all([
       supabase.from('user_grants').select('system_slug, module_key, action_key').eq('user_id', u.id),
       supabase.from('user_value_exceptions').select('system_slug, module_key, tag_key, allow').eq('user_id', u.id),
+      supabase.from('module_permissions').select('module_slug').eq('user_id', u.id).eq('can_access', false),
     ])
-    const g = new Set((grants || []).map(r => `${r.system_slug}|${r.module_key}|${r.action_key}`))
-    const v = new Map((valex || []).map(r => [`${r.system_slug}|${r.module_key}|${r.tag_key}`, r.allow]))
+    if (request !== permRequest.current) return
+
+    // Consulta com erro vem vazia, e vazio aqui significa "acesso total".
+    const loadErr = grants.error || valex.error || blocks.error
+    if (loadErr) setPermLoadError(`Não foi possível carregar as permissões atuais (${loadErr.message}). Feche e abra de novo antes de salvar.`)
+
+    const g = new Set((grants.data || []).map(r => `${r.system_slug}|${r.module_key}|${r.action_key}`))
+    const v = new Map((valex.data || []).map(r => [`${r.system_slug}|${r.module_key}|${r.tag_key}`, r.allow]))
     setPermGrants(g); setOrigGrants(new Set(g))
     setPermValEx(v); setOrigValEx(new Map(v))
-    setNewSub(emptySub); setSubMsg(null)
     loadSubsts(u.id)
-    setPermMsg(null)
-    setPermLoading(true)
 
-    const { data: blocks } = await supabase
-      .from('module_permissions')
-      .select('module_slug')
-      .eq('user_id', u.id)
-      .eq('can_access', false)
-
-    const blockedSlugs = (blocks || []).map(b => b.module_slug)
+    const blockedSlugs = (blocks.data || []).map(b => b.module_slug)
     const allSlugs = modules.map(m => m.slug)
+    setOrigBlocked(blockedSlugs)
 
     // Os checkboxes mostram os sistemas LIBERADOS: tudo marcado, menos os
-    // bloqueios explícitos. Sem bloqueio = acesso total.
-    setPermFull(blockedSlugs.length === 0)
+    // bloqueios explícitos. Sem bloqueio em sistema ativo = acesso total.
+    setPermFull(!allSlugs.some(s => blockedSlugs.includes(s)))
     setPermSlugs(allSlugs.filter(s => !blockedSlugs.includes(s)))
     setPermLoading(false)
   }
@@ -524,6 +548,7 @@ export default function Admin({ onBack }) {
   }
 
   async function savePerms() {
+    if (permLoading || permLoadError) return
     setPermSaving(true)
     setPermMsg(null)
 
@@ -553,41 +578,28 @@ export default function Admin({ onBack }) {
         setPermSaving(false)
         return
       }
+      // Já está gravado: a lista reflete mesmo que um passo seguinte falhe
+      setUsers(prev => prev.map(p => p.id === permUser.id ? { ...p, ...changes } : p))
     }
 
     // 2. Sincroniza module_permissions — que guarda só BLOQUEIOS. Acesso a
     //    sistemas é poder: só regrava se tiver alçada sobre esta pessoa.
-    const blockedSlugs = permFull
-      ? []
-      : modules.map(m => m.slug).filter(s => !permSlugs.includes(s))
+    const managed = modules.map(m => m.slug)
+    const blockedSlugs = permFull ? [] : managed.filter(s => !permSlugs.includes(s))
 
     if (canGrant) {
-      const { error: delErr } = await supabase
-        .from('module_permissions')
-        .delete()
-        .eq('user_id', permUser.id)
-
-      if (delErr) {
-        setPermMsg({ type: 'error', text: delErr.message || 'Erro ao salvar permissões de módulos.' })
+      const diff = diffModuleBlocks({ managed, current: origBlocked, desired: blockedSlugs })
+      const { error, blocked } = await saveModuleBlocks(supabase, permUser.id, origBlocked, diff)
+      if (blocked) {
+        const userId = permUser.id
+        setOrigBlocked(blocked)
+        setBlocksMap(prev => ({ ...prev, [userId]: blocked }))
+      }
+      if (error) {
+        if (!blocked) setPermLoadError('Não dá para saber como ficaram os acessos. Recarregue a página e confira antes de salvar de novo.')
+        setPermMsg({ type: 'error', text: error.message || 'Erro ao salvar permissões de módulos.' })
         setPermSaving(false)
         return
-      }
-
-      if (blockedSlugs.length > 0) {
-        const rows = blockedSlugs.map(slug => ({
-          user_id: permUser.id,
-          module_slug: slug,
-          can_access: false,
-        }))
-        const { error: insertErr } = await supabase
-          .from('module_permissions')
-          .insert(rows)
-
-        if (insertErr) {
-          setPermMsg({ type: 'error', text: insertErr.message || 'Erro ao salvar permissões de módulos.' })
-          setPermSaving(false)
-          return
-        }
       }
     }
 
@@ -604,18 +616,24 @@ export default function Admin({ onBack }) {
           const { error } = await supabase.from('user_grants').delete()
             .eq('user_id', permUser.id).eq('system_slug', system_slug).eq('module_key', module_key).in('action_key', keys)
           if (error) { setPermMsg({ type: 'error', text: error.message }); setPermSaving(false); return }
+          // O que já saiu do banco sai da base de comparação: numa nova tentativa,
+          // remarcar a alçada volta a gravá-la.
+          setOrigGrants(prev => { const next = new Set(prev); keys.forEach(k => next.delete(`${sm}|${k}`)); return next })
         }
       }
       if (added.length) {
         const rows = added.map(k => { const r = split(k); return { user_id: permUser.id, system_slug: r.system_slug, module_key: r.module_key, action_key: r.key, granted_by: myId } })
         const { error } = await supabase.from('user_grants').insert(rows)
         if (error) { setPermMsg({ type: 'error', text: error.message }); setPermSaving(false); return }
+        setOrigGrants(prev => new Set([...prev, ...added]))
       }
       const vRemoved = [...origValEx.keys()].filter(k => !permValEx.has(k))
       for (const k of vRemoved) {
         const r = split(k)
-        await supabase.from('user_value_exceptions').delete()
+        const { error } = await supabase.from('user_value_exceptions').delete()
           .eq('user_id', permUser.id).eq('system_slug', r.system_slug).eq('module_key', r.module_key).eq('tag_key', r.key)
+        if (error) { setPermMsg({ type: 'error', text: error.message }); setPermSaving(false); return }
+        setOrigValEx(prev => { const next = new Map(prev); next.delete(k); return next })
       }
       const vChanged = [...permValEx.entries()].filter(([k, allow]) => origValEx.get(k) !== allow)
       if (vChanged.length) {
@@ -624,19 +642,6 @@ export default function Admin({ onBack }) {
         if (error) { setPermMsg({ type: 'error', text: error.message }); setPermSaving(false); return }
       }
     }
-
-    // Atualiza lista local de usuários com nível, departamento e liderança
-    setUsers(prev => prev.map(p =>
-      p.id === permUser.id ? { ...p, ...changes } : p
-    ))
-
-    // Atualiza o mapa local de bloqueios para refletir na tabela imediatamente
-    if (canGrant) setBlocksMap(prev => {
-      const next = { ...prev }
-      if (blockedSlugs.length === 0) delete next[permUser.id]
-      else next[permUser.id] = blockedSlugs
-      return next
-    })
 
     logActivity({
       action: 'change_permissions',
@@ -1036,20 +1041,19 @@ export default function Admin({ onBack }) {
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-surface-border">
-                    <th className="text-left text-xs text-slate-500 uppercase tracking-wider px-6 py-4">Colaborador</th>
-                    <th className="text-left text-xs text-slate-500 uppercase tracking-wider px-4 py-4 hidden sm:table-cell">Nível</th>
-                    <th className="text-left text-xs text-slate-500 uppercase tracking-wider px-4 py-4 hidden md:table-cell">Função</th>
-                    <th className="text-left text-xs text-slate-500 uppercase tracking-wider px-4 py-4 hidden md:table-cell">Celular corp.</th>
-                    <th className="text-left text-xs text-slate-500 uppercase tracking-wider px-4 py-4 hidden md:table-cell">Celular pessoal</th>
-                    <th className="text-left text-xs text-slate-500 uppercase tracking-wider px-4 py-4">Status</th>
-                    <th className="text-left text-xs text-slate-500 uppercase tracking-wider px-4 py-4 hidden lg:table-cell">Acessos</th>
-                    <th className="text-right text-xs text-slate-500 uppercase tracking-wider px-6 py-4">Ações</th>
+                    <th className="text-left text-xs text-slate-500 uppercase tracking-wider px-4 py-4">Colaborador</th>
+                    <th className="text-left text-xs text-slate-500 uppercase tracking-wider px-3 py-4 hidden sm:table-cell">Nível</th>
+                    <th className="text-left text-xs text-slate-500 uppercase tracking-wider px-3 py-4 hidden md:table-cell">Função</th>
+                    <th className="text-left text-xs text-slate-500 uppercase tracking-wider px-3 py-4 hidden md:table-cell">Celular</th>
+                    <th className="text-left text-xs text-slate-500 uppercase tracking-wider px-3 py-4">Status</th>
+                    <th className="text-left text-xs text-slate-500 uppercase tracking-wider px-3 py-4 hidden lg:table-cell">Acessos</th>
+                    <th className="text-right text-xs text-slate-500 uppercase tracking-wider px-4 py-4">Ações</th>
                   </tr>
                 </thead>
                 {filtered.length === 0 && (
                   <tbody className="divide-y divide-surface-border">
                     <tr>
-                      <td colSpan={7} className="text-center text-slate-500 py-12 text-sm">
+                      <td colSpan={TABLE_COLUMNS} className="text-center text-slate-500 py-12 text-sm">
                         Nenhum colaborador encontrado.
                       </td>
                     </tr>
@@ -1067,13 +1071,13 @@ export default function Admin({ onBack }) {
                           e Espaço, e o leitor de tela anuncia o estado pelo
                           aria-expanded. */}
                       <tr className="bg-surface/60">
-                        <td colSpan={7} className="p-0">
+                        <td colSpan={TABLE_COLUMNS} className="p-0">
                           <button
                             type="button"
                             onClick={() => toggleDept(group.dept)}
                             aria-expanded={isOpen}
                             aria-controls={`dept-${slugifyDept(group.dept)}`}
-                            className="w-full px-6 py-3 text-left select-none hover:bg-surface/80
+                            className="w-full px-4 py-3 text-left select-none hover:bg-surface/80
                                        focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/60
                                        focus-visible:ring-inset transition-colors"
                           >
@@ -1087,7 +1091,7 @@ export default function Admin({ onBack }) {
                       </tr>
                       {isOpen && group.members.map(u => (
                         <tr key={u.id} className={`transition-colors hover:bg-surface/40 ${!u.is_active ? 'opacity-50' : ''}`}>
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-4">
                         <div className="flex items-center gap-3">
                           {/* Avatar clicável com overlay "Trocar avatar" */}
                           <label
@@ -1145,7 +1149,7 @@ export default function Admin({ onBack }) {
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-4 hidden sm:table-cell">
+                      <td className="px-3 py-4 hidden sm:table-cell">
                         <span className={`text-xs font-medium px-2.5 py-1 rounded-full
                           ${u.level === 'Administrador' ? 'bg-brand/20 text-brand' :
                             u.level === 'Lider' ? 'bg-blue-500/20 text-blue-400' :
@@ -1165,24 +1169,26 @@ export default function Admin({ onBack }) {
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-4 hidden md:table-cell">
+                      <td className="px-3 py-4 hidden md:table-cell">
                         {u.job_title
                           ? <span className="text-slate-300 text-xs">{u.job_title}</span>
                           : <span className="text-slate-600 text-xs italic">—</span>}
                       </td>
-                      <td className="px-4 py-4 hidden md:table-cell">
-                        {u.celular_corporativo
-                          ? <span className="text-slate-300 text-xs whitespace-nowrap" title="Recebe as mensagens">{formatCelular(u.celular_corporativo)}</span>
-                          : <span className="text-slate-600 text-xs italic">—</span>}
+                      {/* Corporativo e pessoal na mesma coluna: em duas a tabela não cabe a 1440px */}
+                      <td className="px-3 py-4 hidden md:table-cell">
+                        {!u.celular_corporativo && !u.celular_pessoal && <span className="text-slate-600 text-xs italic">—</span>}
+                        {u.celular_corporativo && (
+                          <p className="text-slate-300 text-xs whitespace-nowrap" title="Recebe as mensagens">
+                            <span className="text-slate-500">Corp. </span>{formatCelular(u.celular_corporativo)}
+                          </p>
+                        )}
+                        {u.celular_pessoal && (
+                          <p className="text-slate-300 text-xs whitespace-nowrap mt-0.5" title={u.celular_corporativo ? 'Não recebe mensagens (há corporativo)' : 'Recebe as mensagens'}>
+                            <span className="text-slate-500">Pess. </span>{formatCelular(u.celular_pessoal)}
+                          </p>
+                        )}
                       </td>
-                      <td className="px-4 py-4 hidden md:table-cell">
-                        {u.celular_pessoal
-                          ? <span className="text-slate-300 text-xs whitespace-nowrap" title={u.celular_corporativo ? 'Não recebe mensagens (há corporativo)' : 'Recebe as mensagens'}>
-                              {formatCelular(u.celular_pessoal)}
-                            </span>
-                          : <span className="text-slate-600 text-xs italic">—</span>}
-                      </td>
-                      <td className="px-4 py-4">
+                      <td className="px-3 py-4">
                         {u.is_active ? (
                           <span className="flex items-center gap-1.5 text-xs text-green-400">
                             <CheckCircle className="w-3.5 h-3.5" /> Ativo
@@ -1195,7 +1201,7 @@ export default function Admin({ onBack }) {
                       </td>
 
                       {/* Ícones de acesso inline */}
-                      <td className="px-4 py-4 hidden lg:table-cell">
+                      <td className="px-3 py-4 hidden lg:table-cell">
                         {(() => {
                           const blockedSlugs = getUserBlocked(u.id)
 
@@ -1208,7 +1214,7 @@ export default function Admin({ onBack }) {
 
                           const clickable = canGrantTo(u)
                           return (
-                            <div className="flex items-center gap-1 flex-wrap">
+                            <div className="grid grid-cols-5 gap-1 w-max">
                               {modules.map(mod => {
                                 const ModIcon = getModuleIcon(mod.icon)
                                 const color   = mod.color || '#F59E0B'
@@ -1235,7 +1241,7 @@ export default function Admin({ onBack }) {
                         })()}
                       </td>
 
-                      <td className="px-6 py-4 text-right">
+                      <td className="px-4 py-4 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-2">
                           <button
                             onClick={() => openPerms(u)}
@@ -1301,6 +1307,13 @@ export default function Admin({ onBack }) {
               </div>
             ) : (
               <div className="space-y-6">
+
+                {permLoadError && (
+                  <div role="alert" className="flex items-start gap-2 rounded-lg px-4 py-3 text-xs bg-red-500/10 border border-red-500/30 text-red-400">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{permLoadError}</span>
+                  </div>
+                )}
 
                 {/* Por que não pode alterar (a regra vale no banco; aqui só explicamos) */}
                 {grantBlockReason(permUser) && (
@@ -1728,7 +1741,7 @@ export default function Admin({ onBack }) {
 
                 <button
                   onClick={savePerms}
-                  disabled={permSaving || (!canEditDeptOf(permUser) && myPower !== 'plenos')}
+                  disabled={permSaving || permLoading || Boolean(permLoadError) || (!canEditDeptOf(permUser) && myPower !== 'plenos')}
                   className="w-full bg-brand hover:bg-brand-dark disabled:opacity-60 text-surface
                              font-bold rounded-lg py-3 text-sm flex items-center justify-center gap-2
                              transition-colors"
