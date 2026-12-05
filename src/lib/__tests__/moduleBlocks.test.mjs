@@ -3,34 +3,52 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { diffModuleBlocks, saveModuleBlocks } from '../moduleBlocks.js'
 
-// Banco de mentira: guarda os bloqueios de uma pessoa e falha onde o teste mandar.
-function banco(inicial, { falha = {}, deleteEscondido = false } = {}) {
-  const linhas = new Set(inicial)
+// Banco de mentira: guarda as linhas de uma pessoa, anota os avisos que os
+// gatilhos disparariam (só INSERT e DELETE) e falha onde o teste mandar.
+function banco(bloqueados, { falha = {}, deleteEscondido = false, liberadosAntigos = [] } = {}) {
+  const linhas = new Map([...bloqueados.map(s => [s, false]), ...liberadosAntigos.map(s => [s, true])])
   const chamadas = []
+  const avisos = []
   const erro = (op) => (falha[op] ? { message: `falha no ${op}` } : null)
+  const apagar = (slugs, filtro) => slugs.filter(s => linhas.has(s) && filtro(linhas.get(s))).map(s => {
+    linhas.delete(s)
+    avisos.push(`delete ${s}`)
+    return { module_slug: s }
+  })
   const client = {
     from: () => ({
       upsert: async (rows) => {
         chamadas.push('upsert')
-        if (!erro('upsert')) rows.forEach(r => linhas.add(r.module_slug))
+        if (!erro('upsert')) rows.forEach(r => {
+          if (!linhas.has(r.module_slug)) avisos.push(`insert ${r.module_slug}`)
+          linhas.set(r.module_slug, r.can_access)
+        })
         return { error: erro('upsert') }
       },
-      delete: () => ({ eq: () => ({ in: (_c, slugs) => ({ select: async () => {
-        chamadas.push('delete')
-        if (erro('delete')) return { data: null, error: erro('delete') }
-        if (deleteEscondido) return { data: [], error: null }
-        const apagadas = slugs.filter(s => linhas.delete(s))
-        return { data: apagadas.map(module_slug => ({ module_slug })), error: null }
-      } }) }) }),
+      delete: () => ({ eq: () => ({ in: (_c, slugs) => ({
+        // limpeza das linhas antigas de liberação
+        not: async () => {
+          chamadas.push('limpeza')
+          if (!erro('limpeza')) apagar(slugs, v => v !== false)
+          return { error: erro('limpeza') }
+        },
+        // liberação
+        select: async () => {
+          chamadas.push('delete')
+          if (erro('delete')) return { data: null, error: erro('delete') }
+          if (deleteEscondido) return { data: [], error: null }
+          return { data: apagar(slugs, () => true), error: null }
+        },
+      }) }) }),
       select: () => ({ eq: () => ({ eq: async () => {
         chamadas.push('select')
         return erro('select')
           ? { data: null, error: erro('select') }
-          : { data: [...linhas].map(module_slug => ({ module_slug })), error: null }
+          : { data: [...linhas].filter(([, v]) => v === false).map(([module_slug]) => ({ module_slug })), error: null }
       } }) }),
     }),
   }
-  return { client, linhas, chamadas }
+  return { client, linhas, chamadas, avisos }
 }
 
 const managed = ['a', 'b', 'c']
@@ -48,8 +66,8 @@ test('só a diferença é gravada, bloqueando antes de liberar', async () => {
   const db = banco(['a', 'inativo'])
   const r = await salvar(db, ['a', 'inativo'], ['b'])
   assert.equal(r.error, null)
-  assert.deepEqual([...db.linhas].sort(), ['b', 'inativo'])
-  assert.deepEqual(db.chamadas, ['upsert', 'delete', 'select'])
+  assert.deepEqual([...db.linhas.keys()].sort(), ['b', 'inativo'])
+  assert.deepEqual(db.chamadas, ['limpeza', 'upsert', 'delete', 'select'])
 })
 
 test('sem mudança não chama o banco', async () => {
@@ -62,7 +80,7 @@ test('falha ao bloquear não libera nada', async () => {
   const db = banco(['a'], { falha: { upsert: true } })
   const r = await salvar(db, ['a'], ['b'])
   assert.ok(r.error)
-  assert.deepEqual([...db.linhas], ['a'])
+  assert.deepEqual([...db.linhas.keys()], ['a'])
   assert.ok(!db.chamadas.includes('delete'))
 })
 
@@ -85,4 +103,20 @@ test('gravou mas não deu para reler: assume o resultado esperado', async () => 
   const r = await salvar(db, ['a', 'inativo'], ['b'])
   assert.equal(r.error, null)
   assert.deepEqual(r.blocked.sort(), ['b', 'inativo'])
+})
+
+test('bloquear sobre linha antiga de liberação ainda avisa o satélite', async () => {
+  const db = banco([], { liberadosAntigos: ['b'] })
+  const r = await salvar(db, [], ['b'])
+  assert.equal(r.error, null)
+  assert.deepEqual(r.blocked, ['b'])
+  assert.deepEqual(db.avisos, ['delete b', 'insert b'])
+})
+
+test('falha ao tirar a linha antiga não grava bloqueio mudo nem libera nada', async () => {
+  const db = banco(['a'], { liberadosAntigos: ['b'], falha: { limpeza: true } })
+  const r = await salvar(db, ['a'], ['b'])
+  assert.ok(r.error)
+  assert.deepEqual(r.blocked, ['a'])
+  assert.ok(!db.chamadas.includes('upsert') && !db.chamadas.includes('delete'))
 })

@@ -30,8 +30,15 @@ export async function saveModuleBlocks(client, userId, current, { toBlock, toUnb
   let unconfirmed = false
 
   if (toBlock.length) {
-    const rows = toBlock.map(module_slug => ({ user_id: userId, module_slug, can_access: false }))
-    ;({ error } = await client.from('module_permissions').upsert(rows, { onConflict: 'user_id,module_slug' }))
+    // Os satélites só são avisados em INSERT e DELETE. Sobre uma linha antiga de
+    // liberação (can_access true ou nulo) o bloqueio viraria UPDATE, sem aviso:
+    // ela sai antes. Tirá-la não muda o acesso, que já é liberado por padrão.
+    ;({ error } = await client.from('module_permissions')
+      .delete().eq('user_id', userId).in('module_slug', toBlock).not('can_access', 'is', false))
+    if (!error) {
+      const rows = toBlock.map(module_slug => ({ user_id: userId, module_slug, can_access: false }))
+      ;({ error } = await client.from('module_permissions').upsert(rows, { onConflict: 'user_id,module_slug' }))
+    }
   }
 
   if (!error && toUnblock.length) {
