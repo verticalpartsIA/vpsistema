@@ -16,6 +16,9 @@ Padrões comuns: mesma instância Evolution `pv360` usada por pelo menos 3 siste
 
 ## 2. VP Requisições
 
+> **Atualizado em 13/12/2026 pela Claude_VPS:** regras, textos, fila do VPS e feriados em
+> [05-vprequisicoes-avisos-whatsapp.md](05-vprequisicoes-avisos-whatsapp.md). A tabela abaixo é o retrato de 09/10/2026.
+
 Fluxo: GESTOR → ABERTO → COTAÇÃO → APROVAÇÃO → COMPRA → RECEBIMENTO → CONCLUÍDO (ou REJEITADO).
 
 | Estágio (log) | Evento | Destinatário | Canal |
