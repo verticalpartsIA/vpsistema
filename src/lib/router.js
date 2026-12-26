@@ -13,16 +13,17 @@ export const ROUTES = {
   ceo:       '/painel-executivo',
   logs:      '/historico',
   eventos:   '/eventos',
+  verti:     '/verti',
 }
 
 // Telas de administração (regras de quem abre cada uma ficam no App.jsx)
-export const ADMIN_PATHS = [ROUTES.admin, ROUTES.ceo, ROUTES.logs, ROUTES.eventos]
+export const ADMIN_PATHS = [ROUTES.admin, ROUTES.ceo, ROUTES.logs, ROUTES.eventos, ROUTES.verti]
 
 const KNOWN = Object.values(ROUTES)
 
 // Telas que têm endereço próprio para cada aba (ex.: /eventos/monitor-de-eventos).
 // O App só enxerga a tela-base (/eventos); a aba é lida pela própria tela.
-const COM_SUBROTAS = [ROUTES.eventos]
+const COM_SUBROTAS = [ROUTES.eventos, ROUTES.verti]
 
 const normalizar = (p) => String(p || '').replace(/\/+$/, '').toLowerCase() || '/'
 

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { LogOut, User, Loader2, Lock, X, Users, BarChart2, ClipboardList, Radio, ExternalLink } from 'lucide-react'
+import { LogOut, User, Loader2, Lock, X, Users, BarChart2, ClipboardList, Radio, ExternalLink, MessagesSquare } from 'lucide-react'
 import ModuleCard from '../components/ModuleCard'
 import { logActivity } from '../lib/activityLog'
 import { ADMIN_CARD_IMAGES } from '../lib/cardImages'
 
 
-export default function Dashboard({ user, onNavigateAdmin, onNavigateCeo, onNavigateLogs, onNavigateEventos, onSignOutStart }) {
+export default function Dashboard({ user, onNavigateAdmin, onNavigateCeo, onNavigateLogs, onNavigateEventos, onNavigateVerti, onSignOutStart }) {
   const [modules,  setModules]  = useState([])
   const [profile,  setProfile]  = useState(null)
   const [loading,  setLoading]  = useState(true)
@@ -317,6 +317,27 @@ export default function Dashboard({ user, onNavigateAdmin, onNavigateCeo, onNavi
                     <span>Abrir central</span>
                   </div>
                 </div>
+              </button>
+            )}
+
+            {/* Painel Verti: demonstração com dados fictícios, só para poderes plenos */}
+            {profile?.power_level === 'plenos' && (
+              <button
+                onClick={onNavigateVerti}
+                className="group relative overflow-hidden bg-brand rounded-2xl p-6 text-left
+                           transition-all duration-200 hover:shadow-xl hover:-translate-y-0.5
+                           focus:outline-none focus:ring-2 focus:ring-neutral-900"
+              >
+                <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4 bg-neutral-900">
+                  <MessagesSquare className="w-6 h-6 text-brand" />
+                </div>
+                <h3 className="text-neutral-900 font-bold text-base mb-1">
+                  Painel Verti
+                  <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide bg-neutral-900 text-white rounded px-1.5 py-0.5">Demonstração</span>
+                </h3>
+                <p className="text-neutral-800 text-xs leading-relaxed">
+                  Pendências dos grupos de obras e fornecedores
+                </p>
               </button>
             )}
 

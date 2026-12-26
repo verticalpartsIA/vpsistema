@@ -6,6 +6,7 @@ import Admin        from './pages/Admin'
 import CeoDashboard from './pages/CeoDashboard'
 import ActivityLog  from './pages/ActivityLog'
 import Eventos      from './pages/Eventos'
+import Verti        from './pages/Verti'
 import { logActivity } from './lib/activityLog'
 import { watchForNewVersion } from './lib/versionWatch'
 import UpdateToast from './components/UpdateToast'
@@ -117,8 +118,9 @@ function App() {
     if (path === ROUTES.login) return nextPathRef.current || ROUTES.dashboard
     if (ADMIN_PATHS.includes(path)) {
       if (access === undefined) return null
-      const allowed = path === ROUTES.admin
-        ? Boolean(access.power)
+      // /verti: enquanto for demonstração, só poderes plenos (sistema novo nasce fechado)
+      const allowed = path === ROUTES.admin ? Boolean(access.power)
+        : path === ROUTES.verti ? access.power === 'plenos'
         : access.level === 'Administrador'
       if (!allowed) return ROUTES.dashboard
     }
@@ -204,6 +206,10 @@ function App() {
       return <Eventos onBack={backToDashboard} />
     }
 
+    if (target === ROUTES.verti) {
+      return <Verti onBack={backToDashboard} />
+    }
+
     return (
       <Dashboard
         user={user}
@@ -212,6 +218,7 @@ function App() {
         onNavigateCeo={()   => navigate(ROUTES.ceo)}
         onNavigateLogs={()  => navigate(ROUTES.logs)}
         onNavigateEventos={() => navigate(ROUTES.eventos)}
+        onNavigateVerti={() => navigate(ROUTES.verti)}
       />
     )
   }
