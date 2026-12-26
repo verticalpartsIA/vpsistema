@@ -1,0 +1,37 @@
+import { emColunas, formatarTempo } from '../../lib/vertiMetricas'
+import { Avatar, Selo } from './ui'
+
+const MARCA = { nos: 'bg-brand', prometido: 'bg-[#16181D]', externo: 'bg-[#2456A6]', resolvido: 'bg-[#2E8B57]' }
+
+export default function Pendencias({ grupos, pedidos, abrirConversa }) {
+  return (
+    <div className="grid gap-3.5 items-start" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+      {emColunas(pedidos).map(c => (
+        <section key={c.id} className="bg-[#EAE8E0] rounded-2xl p-2.5 flex flex-col gap-2.5">
+          <div className="flex items-center gap-2 px-1.5 pt-1.5">
+            <span className={`w-2.5 h-2.5 rounded-sm ${MARCA[c.id]}`} />
+            <h2 className="flex-1 text-[13px] font-extrabold">{c.nome}</h2>
+            <span className="text-[13px] font-extrabold">{c.itens.length}</span>
+          </div>
+          {c.itens.length === 0 && <p className="px-1.5 py-2 text-xs text-[#5b5e66]">Nada aqui.</p>}
+          {c.itens.map(p => (
+            <button key={p.id} onClick={() => abrirConversa(p.grupo)} className="text-left bg-white rounded-2xl p-3.5 flex flex-col gap-2.5 hover:shadow-lg transition-shadow">
+              <span className="flex justify-between items-center gap-2">
+                <Selo>{p.assunto}</Selo>
+                <span className="text-xs font-extrabold">{p.lado === 'resolvido' ? '✓' : formatarTempo(p.min)}</span>
+              </span>
+              <span className="text-sm font-bold leading-snug">{p.titulo}</span>
+              <span className="flex items-center gap-2">
+                <Avatar nome={p.responsavel} />
+                <span className="flex flex-col">
+                  <span className="text-xs font-semibold">{p.responsavel || 'Não identificado'}</span>
+                  <span className="text-[11px] text-[#5b5e66]">{grupos.find(g => g.id === p.grupo).nome} · {p.atribuicao}</span>
+                </span>
+              </span>
+            </button>
+          ))}
+        </section>
+      ))}
+    </div>
+  )
+}
