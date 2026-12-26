@@ -1,9 +1,10 @@
 import { abertos, faixasDeIdade, formatarTempo, gruposPorUrgencia, porAssunto } from '../../lib/vertiMetricas'
+import Tempos from './Tempos'
 import { BOTAO_ESCURO, COBERTURA, Cartao, Selo, Sigla } from './ui'
 
 const TONS_IDADE = ['bg-[#FBE9A0]', 'bg-brand', 'bg-[#A88600]', 'bg-[#16181D]']
 
-export default function VisaoGeral({ grupos, pedidos, abrirConversa }) {
+export default function VisaoGeral({ grupos, pedidos, respostas, abrirConversa }) {
   const lista = abertos(pedidos)
   const nossos = lista.filter(p => p.lado === 'nos')
   const topo = nossos[0] || lista[0]
@@ -61,6 +62,8 @@ export default function VisaoGeral({ grupos, pedidos, abrirConversa }) {
           </div>
         </Cartao>
       </div>
+
+      <Tempos grupos={grupos} pedidos={pedidos} respostas={respostas} abrirConversa={abrirConversa} />
 
       <div className="flex flex-wrap items-start gap-4">
         <Cartao className="flex-[3_1_460px] min-w-0 !p-2.5 flex flex-col gap-1">

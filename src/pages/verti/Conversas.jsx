@@ -72,7 +72,11 @@ export default function Conversas({ grupos, pedidos, grupoId, abrirConversa, pod
                     <div className={`max-w-[480px] rounded-2xl px-3.5 py-3 ${msg.nosso ? 'bg-[#FFE680] rounded-br-sm' : 'bg-white rounded-bl-sm'}`}>
                       <div className="text-[11px] font-bold">{msg.autor}</div>
                       <div className="text-sm mt-0.5">{msg.texto}</div>
-                      <div className="text-[11px] text-[#55575e] mt-1.5">{msg.quando}</div>
+                      {msg.quando.split(' · ').map((parte, k) => (
+                        <div key={k} className={parte.startsWith('respondeu em')
+                          ? 'inline-block mt-1.5 rounded-full bg-[#16181D] text-white px-2.5 py-0.5 text-[11px] font-bold'
+                          : 'text-[11px] text-[#55575e] mt-1.5'}>{parte}</div>
+                      ))}
                     </div>
                   </div>
                 ))}
