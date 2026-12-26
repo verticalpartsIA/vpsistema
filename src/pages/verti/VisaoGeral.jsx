@@ -25,7 +25,7 @@ export default function VisaoGeral({ grupos, pedidos, abrirConversa }) {
           <div className="flex-[1_1_240px] flex flex-col items-start gap-2">
             {topo ? (
               <>
-                <div className="text-xs font-bold">Parado há mais tempo</div>
+                <div className="text-xs font-bold">Parado há mais tempo com {topo.lado === 'nos' ? 'a gente' : 'o externo'}</div>
                 <div className="text-4xl font-extrabold tracking-tight">{grupoTopo.nome}</div>
                 <div className="text-base font-bold">Há {formatarTempo(topo.min)}: {topo.titulo}</div>
                 <div className="text-[13px] font-medium">Responsável: {topo.responsavel || 'não identificado'}</div>
