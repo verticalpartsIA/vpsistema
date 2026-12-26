@@ -66,3 +66,64 @@ export function marcos(pedido) {
     { nome: 'Encerrado', feito: resolvido },
   ]
 }
+
+// ---- Tempo de resposta (horas corridas). Sem eventos o valor é null, nunca zero.
+export function percentil(valores, p) {
+  if (!valores.length) return null
+  const v = [...valores].sort((a, b) => a - b)
+  return v[Math.max(0, Math.ceil((p / 100) * v.length) - 1)]
+}
+
+export function mediana(valores) {
+  if (!valores.length) return null
+  const v = [...valores].sort((a, b) => a - b)
+  const meio = Math.floor(v.length / 2)
+  return v.length % 2 ? v[meio] : Math.round((v[meio - 1] + v[meio]) / 2)
+}
+
+export function resumoRespostas(eventos) {
+  const tempos = eventos.map(e => e.min)
+  return { n: tempos.length, mediana: mediana(tempos), p90: percentil(tempos, 90) }
+}
+
+export const tempoOuTraco = (min) => (min === null ? '—' : formatarTempo(min))
+
+export const periodos = (eventos, dias = 14) => ({
+  atual: eventos.filter(e => e.ha < dias),
+  anterior: eventos.filter(e => e.ha >= dias && e.ha < 2 * dias),
+})
+
+export const serieDiaria = (eventos, dias = 14) =>
+  Array.from({ length: dias }, (_, i) => dias - 1 - i).map(ha => ({ ha, ...resumoRespostas(eventos.filter(e => e.ha === ha)) }))
+
+const FAIXAS_RESPOSTA = [['até 15 min', 0, 15], ['15 a 30', 15, 30], ['30 a 60', 30, 60], ['1 a 4 h', 60, 240], ['+ de 4 h', 240, Infinity]]
+
+export const distribuicao = (eventos) =>
+  FAIXAS_RESPOSTA.map(([nome, de, ate]) => ({ nome, n: eventos.filter(e => e.min >= de && e.min < ate).length }))
+
+export const HORAS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+export const DIAS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom']
+
+// Quando os pedidos chegam: uma linha por dia da semana, uma coluna por hora.
+export const mapaDeChegada = (eventos) =>
+  DIAS.map((nome, dia) => ({ nome, horas: HORAS.map(hora => eventos.filter(e => e.dia === dia && e.hora === hora).length) }))
+
+export const porGrupo = (grupos, eventos, pedidos) =>
+  grupos.map(g => {
+    const doGrupo = eventos.filter(e => e.grupo === g.id)
+    return { ...g, ...resumoRespostas(doGrupo), abertas: abertos(pedidos).filter(p => p.grupo === g.id).length }
+  })
+
+// Ordem alfabética de propósito: a tela não é um ranking.
+export function porPessoa(eventos, pedidos) {
+  // Responsável de um pedido que está com o externo não é da equipe.
+  const nossos = abertos(pedidos).filter(p => p.lado === 'nos')
+  const nomes = new Set([...eventos.map(e => e.pessoa), ...nossos.map(p => p.responsavel).filter(Boolean)])
+  return [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR')).map(nome => {
+    const meus = eventos.filter(e => e.pessoa === nome)
+    return {
+      nome, ...resumoRespostas(meus), grupos: new Set(meus.map(e => e.grupo)).size,
+      abertas: nossos.filter(p => p.responsavel === nome).length,
+    }
+  })
+}

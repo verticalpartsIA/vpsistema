@@ -22,3 +22,9 @@ Ler WhatsApp, chamar modelo de IA, banco, Edge Function, envio de mensagem, nome
 - Dado um usuário sem poderes plenos, quando abre `/verti`, então volta para `/inicio`.
 - Dado um grupo sem coleta, quando aparece na visão geral, então não é mostrado como "em dia".
 - Dado um pedido aberto, quando alguém o marca como resolvido e reabre, então volta a contar como pendência.
+
+## Segunda versão (modelo `projetowhatsapp`, escolha do Gelson)
+- [FR09] Visão geral com mediana e percentil 90 da resposta, comparação com os 14 dias anteriores, mediana por dia, distribuição, grupos que mais demoram e mapa de dia e hora de chegada.
+- [FR10] "Aguardando resposta" em lista ordenada pela espera, com destaque para "prometido, sem retorno" e visão em colunas.
+- [FR11] Equipe (substitui Indicadores): respostas, tempos, grupos, abertas e conferências por pessoa, em ordem alfabética.
+- [FR12] Sem eventos, o tempo aparece como "—", nunca zero. Horas corridas.

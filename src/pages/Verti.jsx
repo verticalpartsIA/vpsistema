@@ -1,29 +1,30 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, BarChart3, Kanban, LayoutDashboard, MessageCircle, ShieldCheck, Users } from 'lucide-react'
+import { ArrowLeft, Clock, LayoutDashboard, MessageCircle, ShieldCheck, UserRound, Users } from 'lucide-react'
 import { ROUTES, navigate, subrota } from '../lib/router'
-import { GRUPOS, PEDIDOS, PESSOA_DEMO, TIPOS } from '../lib/vertiDados'
+import { GRUPOS, PEDIDOS, PESSOA_DEMO, RESPOSTAS, TIPOS } from '../lib/vertiDados'
 import { abertos, aplicarEncerramentos, visaoDoPerfil } from '../lib/vertiMetricas'
 import VisaoGeral from './verti/VisaoGeral'
 import Pendencias from './verti/Pendencias'
 import Conversas from './verti/Conversas'
 import Verificacao from './verti/Verificacao'
-import Indicadores from './verti/Indicadores'
+import Equipe from './verti/Equipe'
 import Grupos from './verti/Grupos'
 
 // Painel Verti (/verti). Só dados fictícios: não lê nem grava banco (specs/003-painel-verti).
 const TELAS = [
   { slug: 'visao-geral', nome: 'Visão geral', sub: 'O que precisa de atenção agora', icone: LayoutDashboard, abas: true },
-  { slug: 'pendencias', nome: 'Pendências', sub: 'Cada cartão é um pedido; o mais antigo vem primeiro', icone: Kanban, abas: true },
+  { slug: 'pendencias', nome: 'Aguardando resposta', sub: 'Quem está esperando há mais tempo vem primeiro', icone: Clock, abas: true },
   { slug: 'conversas', nome: 'Conversas', sub: 'O pedido, a resposta e o que falta', icone: MessageCircle, abas: true },
   { slug: 'verificacao', nome: 'Verificação', sub: 'O que foi dito contra o que consta. Julga a informação, não a pessoa', icone: ShieldCheck },
-  { slug: 'indicadores', nome: 'Indicadores', sub: 'Fora da primeira versão', icone: BarChart3 },
+  { slug: 'equipe', nome: 'Equipe', sub: 'Quem responde e em quanto tempo, sem ranking', icone: UserRound, abas: true },
   { slug: 'grupos', nome: 'Grupos', sub: 'Quem participa e quem responde', icone: Users, abas: true },
 ]
 
 // Endereço: /verti/<tela>/<tipo> e, nas conversas, /verti/conversas/<grupo>
 function lerEndereco() {
   const [slug, resto] = subrota(ROUTES.verti)
-  const tela = TELAS.find(t => t.slug === slug) || TELAS[0]
+  const atual = slug === 'indicadores' ? 'equipe' : slug // endereço antigo
+  const tela = TELAS.find(t => t.slug === atual) || TELAS[0]
   const grupo = tela.slug === 'conversas' ? GRUPOS.find(g => g.id === resto) : null
   const tipo = grupo?.tipo || (TIPOS.some(t => t.id === resto) ? resto : 'obras')
   return { tela, tipo, grupoId: grupo?.id || null }
@@ -58,7 +59,8 @@ export default function Verti({ onBack }) {
 
   const ir = (slug, resto = tipoAtual) => navigate(`${ROUTES.verti}/${slug}/${resto}`)
   const abrirConversa = (id) => ir('conversas', id)
-  const props = { grupos, pedidos, abrirConversa }
+  const respostas = RESPOSTAS.filter(r => ids.has(r.grupo) && (perfil !== 'colaborador' || r.pessoa === PESSOA_DEMO))
+  const props = { grupos, pedidos, respostas, abrirConversa }
 
   return (
     <div className="min-h-screen flex flex-wrap bg-[#F4F3EF] text-[#16181D] tabular-nums">
@@ -74,7 +76,7 @@ export default function Verti({ onBack }) {
           {TELAS.map(t => {
             const ativa = t.slug === tela.slug
             const Icone = t.icone
-            const selo = t.slug === 'pendencias' ? abertos(pedidos).length : t.slug === 'indicadores' ? 'futuro' : null
+            const selo = t.slug === 'pendencias' ? abertos(pedidos).length : t.slug === 'equipe' ? 'exemplo' : null
             return (
               <button key={t.slug} onClick={() => ir(t.slug)} aria-current={ativa ? 'page' : undefined}
                 className={`flex-[1_1_150px] min-h-[46px] flex items-center gap-2.5 rounded-2xl px-3.5 text-[13px] font-bold ${ativa ? 'bg-[#16181D] text-white' : 'text-[#3b3e46] hover:bg-[#F4F3EF]'}`}>
@@ -129,8 +131,8 @@ export default function Verti({ onBack }) {
               <Verificacao grupos={visao.grupos} pedidos={visao.pedidos} podeRevisar={perfil !== 'colaborador'} revisoes={revisoes}
                 revisar={(id, texto) => setRevisoes(r => ({ ...r, [id]: texto }))} />
             )}
-            {tela.slug === 'indicadores' && <Indicadores perfil={perfil} />}
-            {tela.slug === 'grupos' && <Grupos grupos={grupos} />}
+            {tela.slug === 'equipe' && <Equipe {...props} />}
+            {tela.slug === 'grupos' && <Grupos {...props} />}
           </>
         )}
       </main>

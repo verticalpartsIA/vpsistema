@@ -66,9 +66,37 @@ export const PEDIDOS = [
     mensagens: [m('Produção', 'Qual quadro montamos primeiro?', 'sex 10:00')] },
 ]
 
-export const INDICADORES = [
-  { nome: 'Ana Exemplo', area: 'Obras', respostas: 14, mediana: '42 min', abertas: 1, corroboradas: 9, contraditas: 1, naoVerificaveis: 4 },
-  { nome: 'Bruno Exemplo', area: 'Obras', respostas: 11, mediana: '25 min', abertas: 0, corroboradas: 8, contraditas: 0, naoVerificaveis: 3 },
-  { nome: 'Carla Exemplo', area: 'Obras', respostas: 7, mediana: '18 min', abertas: 0, corroboradas: 4, contraditas: 1, naoVerificaveis: 2 },
-  { nome: 'Elisa Teste', area: 'Importação', respostas: 9, mediana: '1 h 35 min', abertas: 1, corroboradas: 5, contraditas: 1, naoVerificaveis: 3 },
-]
+// Conferências por pessoa (o resto da tela Equipe é calculado a partir de RESPOSTAS).
+export const CONFERENCIAS = {
+  'Ana Exemplo': { corroboradas: 9, contraditas: 1, naoVerificaveis: 4 },
+  'Bruno Exemplo': { corroboradas: 8, contraditas: 0, naoVerificaveis: 3 },
+  'Carla Exemplo': { corroboradas: 4, contraditas: 1, naoVerificaveis: 2 },
+  'Diego Modelo': { corroboradas: 3, contraditas: 0, naoVerificaveis: 1 },
+  'Elisa Teste': { corroboradas: 5, contraditas: 1, naoVerificaveis: 3 },
+}
+
+// Eventos de resposta inventados, sempre iguais (gerador com semente): 28 dias,
+// `ha` = dias atrás (hoje é uma sexta), `dia` 0=segunda, `hora` = quando o pedido chegou.
+function gerarRespostas() {
+  let semente = 7
+  const sorteio = () => (semente = (semente * 48271) % 2147483647) / 2147483647
+  const obras = ['Ana Exemplo', 'Bruno Exemplo', 'Carla Exemplo', 'Diego Modelo']
+  const horas = [8, 9, 9, 10, 10, 11, 11, 12, 13, 14, 14, 15, 16, 16, 17, 18]
+  const eventos = []
+  GRUPOS.filter(g => g.cobertura !== 'indisponivel').forEach((g, i) => {
+    const pessoas = g.tipo === 'fornecedores' ? ['Elisa Teste', 'Ana Exemplo'] : g.tipo === 'quadros' ? ['Diego Modelo'] : obras
+    for (let ha = 0; ha < 28; ha++) {
+      const dia = (((4 - ha) % 7) + 7) % 7
+      const quantos = dia > 4 ? (sorteio() > 0.85 ? 1 : 0) : Math.floor(sorteio() * 2.4)
+      for (let n = 0; n < quantos; n++) {
+        const lento = g.tipo === 'fornecedores' ? 3 : 1 + (i % 3) * 0.4
+        eventos.push({
+          grupo: g.id, pessoa: pessoas[Math.floor(sorteio() * pessoas.length)], ha, dia,
+          hora: horas[Math.floor(sorteio() * horas.length)], min: Math.round(4 + sorteio() ** 3 * 320 * lento),
+        })
+      }
+    }
+  })
+  return eventos
+}
+export const RESPOSTAS = gerarRespostas()

@@ -4,8 +4,9 @@ import assert from 'node:assert/strict'
 import {
   formatarTempo, aplicarEncerramentos, visaoDoPerfil, abertos, faixasDeIdade, porAssunto,
   situacaoDoGrupo, gruposPorUrgencia, emColunas, marcos,
+  mediana, percentil, resumoRespostas, periodos, serieDiaria, distribuicao, mapaDeChegada, porGrupo, porPessoa,
 } from '../vertiMetricas.js'
-import { GRUPOS, PEDIDOS, PESSOA_DEMO } from '../vertiDados.js'
+import { GRUPOS, PEDIDOS, PESSOA_DEMO, RESPOSTAS } from '../vertiDados.js'
 
 test('formata o tempo corrido em minutos, horas e dias', () => {
   assert.equal(formatarTempo(35), '35 min')
@@ -56,4 +57,37 @@ test('contagens por idade e por assunto somam os pedidos abertos', () => {
   const total = abertos(PEDIDOS).length
   assert.equal(faixasDeIdade(PEDIDOS).reduce((s, f) => s + f.n, 0), total)
   assert.equal(porAssunto(PEDIDOS).reduce((s, a) => s + a.n, 0), total)
+})
+
+test('mediana e percentil 90; sem eventos não viram zero', () => {
+  assert.equal(mediana([10, 30, 20]), 20)
+  assert.equal(mediana([10, 20, 30, 41]), 25)
+  assert.equal(percentil([1, 2, 3, 4, 5, 6, 7, 8, 9, 100], 90), 9)
+  assert.deepEqual(resumoRespostas([]), { n: 0, mediana: null, p90: null })
+})
+
+test('grupo sem coleta não tem eventos nem tempo de resposta', () => {
+  const semColeta = porGrupo(GRUPOS, RESPOSTAS, PEDIDOS).find(g => g.cobertura === 'indisponivel')
+  assert.equal(semColeta.n, 0)
+  assert.equal(semColeta.mediana, null)
+})
+
+test('os dois períodos, a série diária e a distribuição contam os mesmos eventos', () => {
+  const { atual, anterior } = periodos(RESPOSTAS)
+  assert.equal(atual.length + anterior.length, RESPOSTAS.length)
+  assert.equal(serieDiaria(RESPOSTAS).reduce((s, d) => s + d.n, 0), atual.length)
+  assert.equal(distribuicao(atual).reduce((s, f) => s + f.n, 0), atual.length)
+})
+
+test('o mapa de chegada soma todos os pedidos por dia e hora', () => {
+  const total = mapaDeChegada(RESPOSTAS).flatMap(l => l.horas).reduce((s, n) => s + n, 0)
+  assert.equal(total, RESPOSTAS.length)
+})
+
+test('equipe vem em ordem alfabética, sem ranking, com as abertas de cada um', () => {
+  const lista = porPessoa(RESPOSTAS, PEDIDOS)
+  const nomes = lista.map(p => p.nome)
+  assert.deepEqual(nomes, [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR')))
+  assert.equal(lista.find(p => p.nome === PESSOA_DEMO).abertas, 1)
+  assert.equal(nomes.includes('Montadora terceirizada') || nomes.includes('Fornecedor X'), false)
 })
