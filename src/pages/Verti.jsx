@@ -1,36 +1,28 @@
-import { useEffect, useState } from 'react'
-import { ArrowLeft, Clock, HardHat, LayoutDashboard, MessageCircle, ShieldCheck, UserRound, Users } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Clock, HardHat, MessageCircle, RefreshCw, Users } from 'lucide-react'
 import { ROUTES, navigate, subrota } from '../lib/router'
-import { GRUPOS, PEDIDOS, PESSOA_DEMO, RESPOSTAS, TIPOS } from '../lib/vertiDados'
-import { abertos, aplicarEncerramentos, visaoDoPerfil } from '../lib/vertiMetricas'
+import { buscarRelatorios } from '../lib/vertiApi'
+import { montarPainel } from '../lib/vertiRelatorios'
+import { BOTAO_CLARO, BOTAO_ESCURO, Cartao } from './verti/ui'
 import Resumo from './verti/Resumo'
-import VisaoGeral from './verti/VisaoGeral'
 import Pendencias from './verti/Pendencias'
 import Conversas from './verti/Conversas'
-import Verificacao from './verti/Verificacao'
-import Equipe from './verti/Equipe'
 import Grupos from './verti/Grupos'
 
-// Painel Verti (/verti). "Resumo das obras" lê os relatórios reais dos grupos (specs/004-resumo-das-obras);
-// as outras telas seguem só com dados fictícios (specs/003-painel-verti).
-const RESUMO = { slug: 'resumo', nome: 'Resumo das obras', sub: 'O último relatório de cada grupo, em uma tela só', icone: HardHat }
+// Painel Verti (/verti): só dado real, lido do VP HUB (specs/004 e specs/005). "Visão geral",
+// "Verificação" e "Equipe" seguem em src/pages/verti com dados fictícios, fora do menu e sem rota,
+// até terem dado real (decisão de 28/12/2026).
 const TELAS = [
-  { slug: 'visao-geral', nome: 'Visão geral', sub: 'O que precisa de atenção agora', icone: LayoutDashboard, abas: true },
-  { slug: 'pendencias', nome: 'Aguardando resposta', sub: 'Quem está esperando há mais tempo vem primeiro', icone: Clock, abas: true },
-  { slug: 'conversas', nome: 'Conversas', sub: 'O pedido, a resposta e o que falta', icone: MessageCircle, abas: true },
-  { slug: 'verificacao', nome: 'Verificação', sub: 'O que foi dito contra o que consta. Julga a informação, não a pessoa', icone: ShieldCheck },
-  { slug: 'equipe', nome: 'Equipe', sub: 'Quem responde e em quanto tempo, sem ranking', icone: UserRound, abas: true },
-  { slug: 'grupos', nome: 'Grupos', sub: 'Quem participa e quem responde', icone: Users, abas: true },
+  { slug: 'resumo', nome: 'Resumo das obras', sub: 'O último relatório de cada grupo, em uma tela só', icone: HardHat, Tela: Resumo },
+  { slug: 'pendencias', nome: 'Aguardando resposta', sub: 'As cobranças abertas de todas as obras. Quem espera há mais tempo vem primeiro', icone: Clock, Tela: Pendencias },
+  { slug: 'conversas', nome: 'Conversas', sub: 'As mensagens de cada grupo, com as cobranças ao lado', icone: MessageCircle, Tela: Conversas },
+  { slug: 'grupos', nome: 'Grupos', sub: 'Quem participa, quem cuida da obra e quais grupos estão parados', icone: Users, Tela: Grupos },
 ]
 
-// Endereço: /verti/<tela>/<tipo> e, nas conversas, /verti/conversas/<grupo>
+// Endereço: /verti/<tela> e, nas conversas, /verti/conversas/<id do grupo>
 function lerEndereco() {
-  const [slug, resto] = subrota(ROUTES.verti)
-  const atual = slug === 'indicadores' ? 'equipe' : slug // endereço antigo
-  const tela = TELAS.find(t => t.slug === atual) || RESUMO
-  const grupo = tela.slug === 'conversas' ? GRUPOS.find(g => g.id === resto) : null
-  const tipo = grupo?.tipo || (TIPOS.some(t => t.id === resto) ? resto : 'obras')
-  return { tela, tipo, grupoId: grupo?.id || null }
+  const [slug, obraId] = subrota(ROUTES.verti)
+  return { tela: TELAS.find(t => t.slug === slug) || TELAS[0], obraId: obraId || null }
 }
 
 function useEndereco() {
@@ -47,24 +39,45 @@ function useEndereco() {
   return estado
 }
 
+// Uma leitura só alimenta todas as telas, para os números baterem entre elas.
+function usePainel() {
+  const [painel, setPainel] = useState(null)
+  const [erro, setErro] = useState(null)
+  const [carregando, setCarregando] = useState(true)
+  const pedido = useRef(null)
+
+  const carregar = useCallback(async () => {
+    pedido.current?.abort()
+    const controle = new AbortController()
+    pedido.current = controle
+    setCarregando(true)
+    try {
+      const resposta = await buscarRelatorios(controle.signal)
+      if (controle.signal.aborted) return
+      setPainel(montarPainel(resposta))
+      setErro(null)
+    } catch (e) {
+      if (controle.signal.aborted) return
+      setErro(e.message)
+    }
+    setCarregando(false)
+  }, [])
+
+  useEffect(() => {
+    carregar()
+    return () => pedido.current?.abort()
+  }, [carregar])
+
+  return { painel, erro, carregando, carregar }
+}
+
+const horario = (iso) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+
 export default function Verti({ onBack }) {
-  const { tela, tipo, grupoId } = useEndereco()
-  const demo = tela !== RESUMO
-  const [perfil, setPerfil] = useState('diretoria')
-  const [encerrados, setEncerrados] = useState({})
-  const [revisoes, setRevisoes] = useState({})
-
-  const visao = visaoDoPerfil(GRUPOS, aplicarEncerramentos(PEDIDOS, encerrados), perfil, PESSOA_DEMO)
-  const negado = tela.abas && perfil === 'colaborador' && tipo !== 'obras'
-  const tipoAtual = perfil === 'lider' ? 'obras' : tipo
-  const grupos = visao.grupos.filter(g => g.tipo === tipoAtual)
-  const ids = new Set(grupos.map(g => g.id))
-  const pedidos = visao.pedidos.filter(p => ids.has(p.grupo))
-
-  const ir = (slug, resto = tipoAtual) => navigate(`${ROUTES.verti}/${slug}/${resto}`)
-  const abrirConversa = (id) => ir('conversas', id)
-  const respostas = RESPOSTAS.filter(r => ids.has(r.grupo) && (perfil !== 'colaborador' || r.pessoa === PESSOA_DEMO))
-  const props = { grupos, pedidos, respostas, abrirConversa }
+  const { tela, obraId } = useEndereco()
+  const { painel, erro, carregando, carregar } = usePainel()
+  const { Tela } = tela
+  const abertas = painel?.obras.reduce((t, o) => t + o.compromissos.length, 0)
 
   return (
     <div className="min-h-screen flex flex-wrap bg-[#F4F3EF] text-[#16181D] tabular-nums">
@@ -77,34 +90,19 @@ export default function Verti({ onBack }) {
           </button>
         </div>
         <nav aria-label="Telas do Painel Verti" className="flex flex-wrap gap-1">
-          <button onClick={() => navigate(ROUTES.verti)} aria-current={demo ? undefined : 'page'}
-            className={`flex-[1_1_150px] min-h-[46px] flex items-center gap-2.5 rounded-2xl px-3.5 text-[13px] font-bold ${demo ? 'text-[#3b3e46] hover:bg-[#F4F3EF]' : 'bg-[#16181D] text-white'}`}>
-            <HardHat className="w-[18px] h-[18px]" /><span className="flex-1 text-left">{RESUMO.nome}</span>
-          </button>
-          <p className="basis-full px-3.5 pt-3 pb-1 text-[11px] font-bold text-[#5b5e66]">Demonstração, com dados fictícios</p>
           {TELAS.map(t => {
-            const ativa = t.slug === tela.slug
+            const ativa = t === tela
             const Icone = t.icone
-            const selo = t.slug === 'pendencias' ? abertos(pedidos).length : t.slug === 'equipe' ? 'exemplo' : null
             return (
-              <button key={t.slug} onClick={() => ir(t.slug)} aria-current={ativa ? 'page' : undefined}
+              <button key={t.slug} onClick={() => navigate(`${ROUTES.verti}/${t.slug}`)} aria-current={ativa ? 'page' : undefined}
                 className={`flex-[1_1_150px] min-h-[46px] flex items-center gap-2.5 rounded-2xl px-3.5 text-[13px] font-bold ${ativa ? 'bg-[#16181D] text-white' : 'text-[#3b3e46] hover:bg-[#F4F3EF]'}`}>
                 <Icone className="w-[18px] h-[18px]" />
                 <span className="flex-1 text-left">{t.nome}</span>
-                {selo !== null && <span className={`rounded-full px-2.5 py-0.5 text-[11px] text-[#16181D] ${ativa ? 'bg-brand' : 'bg-[#EFEDE6]'}`}>{selo}</span>}
+                {t.slug === 'pendencias' && abertas > 0 && <span className={`rounded-full px-2.5 py-0.5 text-[11px] text-[#16181D] ${ativa ? 'bg-brand' : 'bg-[#EFEDE6]'}`}>{abertas}</span>}
               </button>
             )
           })}
         </nav>
-        {demo && <div className="rounded-2xl bg-[#F4F3EF] p-3 flex flex-col gap-1.5">
-          <label htmlFor="verti-perfil" className="text-[11px] font-bold text-[#5b5e66]">Pré-visualizar como</label>
-          <select id="verti-perfil" value={perfil} onChange={e => setPerfil(e.target.value)} className="min-h-[44px] w-full rounded-xl border border-[#D9D5C9] bg-white px-2 text-[13px] font-semibold">
-            <option value="diretoria">Diretoria</option>
-            <option value="lider">Líder de Obras</option>
-            <option value="colaborador">Colaborador</option>
-          </select>
-          <p className="text-[11px] leading-relaxed text-[#5b5e66]">Demonstração: todos os grupos, pedidos, pessoas e tempos são fictícios.</p>
-        </div>}
       </aside>
 
       <main className="flex-[999_1_560px] min-w-0 p-6 flex flex-col gap-5">
@@ -113,38 +111,26 @@ export default function Verti({ onBack }) {
             <h1 className="text-[28px] font-extrabold tracking-tight">{tela.nome}</h1>
             <p className="text-[13px] text-[#5b5e66]">{tela.sub}</p>
           </div>
-          {tela.abas && perfil !== 'lider' && (
-            <div className="flex gap-1 bg-white border border-[#E6E3DA] rounded-full p-1">
-              {TIPOS.map(t => (
-                <button key={t.id} onClick={() => ir(tela.slug, t.id)} aria-pressed={t.id === tipo}
-                  className={`min-h-[40px] rounded-full px-4 text-[13px] font-bold ${t.id === tipo ? 'bg-brand' : 'text-[#5b5e66]'}`}>{t.nome}</button>
-              ))}
+          {painel && (
+            <div className="flex items-center gap-3">
+              {painel.geradoEm && <span className="text-[11px] text-[#5b5e66]">Lido em {horario(painel.geradoEm)}</span>}
+              <button className={`${BOTAO_CLARO} flex items-center gap-2`} onClick={carregar} disabled={carregando}>
+                <RefreshCw className={`w-4 h-4 ${carregando ? 'animate-spin' : ''}`} /> Atualizar
+              </button>
             </div>
           )}
         </div>
 
-        {demo && <div className="text-[13px] font-semibold bg-[#FFF4C2] rounded-2xl px-4 py-3">Esta tela é uma demonstração: os dados abaixo são inventados.</div>}
-
-        {!demo ? <Resumo /> : negado ? (
-          <div className="bg-white rounded-3xl p-6 text-sm">Você não tem acesso a estes grupos. O acesso é dado por grupo e por finalidade.</div>
-        ) : (
+        {painel ? (
           <>
-            {tela.abas && tipoAtual === 'fornecedores' && (
-              <div className="text-[13px] bg-[#FFF4C2] rounded-2xl px-4 py-3">Grupo com gente de fora precisa de autorização própria e de aviso ao fornecedor antes de qualquer leitura.</div>
-            )}
-            {tela.slug === 'visao-geral' && <VisaoGeral {...props} />}
-            {tela.slug === 'pendencias' && <Pendencias {...props} />}
-            {tela.slug === 'conversas' && (
-              <Conversas {...props} grupoId={grupoId} podeEncerrar={perfil !== 'colaborador'}
-                encerrar={(id, sim) => setEncerrados(e => ({ ...e, [id]: sim }))} />
-            )}
-            {tela.slug === 'verificacao' && (
-              <Verificacao grupos={visao.grupos} pedidos={visao.pedidos} podeRevisar={perfil !== 'colaborador'} revisoes={revisoes}
-                revisar={(id, texto) => setRevisoes(r => ({ ...r, [id]: texto }))} />
-            )}
-            {tela.slug === 'equipe' && <Equipe {...props} />}
-            {tela.slug === 'grupos' && <Grupos {...props} />}
+            {erro && <p role="alert" className="text-[13px] font-semibold bg-[#FBDCD9] text-[#8a1c14] rounded-2xl px-4 py-3">{erro} Abaixo está o que foi lido antes.</p>}
+            <Tela painel={painel} obraId={obraId} abrirConversa={id => navigate(`${ROUTES.verti}/conversas/${id}`)} />
           </>
+        ) : (
+          <Cartao className="flex flex-col items-start gap-3">
+            <p role="status" className="text-sm font-semibold">{carregando ? 'Buscando os dados das obras…' : erro}</p>
+            {!carregando && <button className={BOTAO_ESCURO} onClick={carregar}>Tentar de novo</button>}
+          </Cartao>
         )}
       </main>
     </div>

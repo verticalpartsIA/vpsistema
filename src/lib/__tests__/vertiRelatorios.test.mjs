@@ -121,7 +121,8 @@ test('grupo sem relatório aparece no painel, no fim, e não como "em dia"', () 
   ] }, quarta)
   assert.deepEqual(p.obras.map(o => o.nome), ['Torre Exemplo', 'Sem Nada'])
   assert.equal(p.obras[1].relatorio, null)
-  assert.deepEqual([p.totais.obras, p.totais.comRelatorio, p.totais.vencidos], [2, 1, 0])
+  // A cobrança da agenda oficial continua contando mesmo sem relatório do grupo.
+  assert.deepEqual([p.totais.obras, p.totais.comRelatorio, p.totais.vencidos], [2, 1, 1])
   assert.deepEqual(montarPainel(null).obras, [])
 })
 
@@ -130,4 +131,25 @@ test('só endereço do HUB vira link, e nada vira HTML', () => {
   assert.deepEqual(p.filter(x => x.tipo !== 'texto'), [
     { tipo: 'negrito', texto: 'Diário' }, { tipo: 'pessoa', texto: '@José' }, { tipo: 'link', texto: 'https://hub.vpsistema.com/x/1' }])
   assert.match(p.at(-1).texto, /https:\/\/outro\.com <b>oi<\/b>/)
+})
+
+test('cobrança diz há quantos dias espera, contados até hoje', () => {
+  const [c, semInicio] = lerCompromissos([
+    { n: 1, o_que: 'x', prazo: '05/06', cobrado_desde: '01/06', situacao: 'aberto' }, { n: 2, o_que: 'y', prazo: '—', situacao: 'aberto' },
+  ], '2026-06-08', '2026-06-10')
+  assert.deepEqual([c.desde, c.espera, c.atraso], ['2026-06-01', 9, 5])
+  assert.deepEqual([semInicio.desde, semInicio.espera], [null, null])
+})
+
+test('grupo parado é o que passou de 7 dias sem conversa da equipe, ou nunca conversou', () => {
+  const obra = (ultima_conversa) => montarObra({ id: 'a1', nome: '(Interno) Torre', ultima_conversa }, quarta)
+  assert.deepEqual([obra('2026-06-03T12:00:00Z').semConversa, obra('2026-06-03T12:00:00Z').parado], [7, false])
+  assert.equal(obra('2026-06-02T12:00:00Z').parado, true)
+  assert.deepEqual([obra(null).semConversa, obra(null).parado], [null, true])
+})
+
+test('gestor fora da lista de pessoas é apontado, e sem lista ninguém é acusado', () => {
+  const gestores = (pessoas) => montarObra({ id: 'a1', nome: 'Torre', pessoas, gestores: ['Bruno Modelo', 'Ana'] }, quarta).gestores
+  assert.deepEqual(gestores(['Ana Exemplo', 'Carla']), [{ nome: 'Bruno Modelo', noGrupo: false }, { nome: 'Ana', noGrupo: true }])
+  assert.ok(gestores(null).every(g => g.noGrupo))
 })
