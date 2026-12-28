@@ -153,3 +153,7 @@ test('gestor fora da lista de pessoas é apontado, e sem lista ninguém é acusa
   assert.deepEqual(gestores(['Ana Exemplo', 'Carla']), [{ nome: 'Bruno Modelo', noGrupo: false }, { nome: 'Ana', noGrupo: true }])
   assert.ok(gestores(null).every(g => g.noGrupo))
 })
+
+test('itálico do WhatsApp é reconhecido, e nome com sublinhado continua inteiro', () => {
+  assert.deepEqual(pedacos('_Confirme aqui._ Ver tela_nova_1'), [{ tipo: 'italico', texto: 'Confirme aqui.' }, { tipo: 'texto', texto: ' Ver tela_nova_1' }])
+})

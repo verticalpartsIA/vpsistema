@@ -63,7 +63,23 @@ export function Texto({ children }) {
     p.tipo === 'negrito' ? <strong key={i} className="font-extrabold">{p.texto}</strong>
       : p.tipo === 'pessoa' ? <span key={i} className="font-bold text-[#163C78]">{p.texto}</span>
         : p.tipo === 'link' ? <a key={i} href={p.texto} target="_blank" rel="noreferrer" className="font-bold underline">abrir no HUB</a>
-          : <span key={i}>{p.texto}</span>)
+          : p.tipo === 'italico' ? <em key={i}>{p.texto}</em>
+            : <span key={i}>{p.texto}</span>)
+}
+
+export const Corrido = ({ children }) => <p className="whitespace-pre-line break-words"><Texto>{children}</Texto></p>
+
+export function Escolha({ id, rotulo, valor, mudar, todos, opcoes }) {
+  return (
+    <label htmlFor={id} className="flex-[1_1_220px] max-w-[340px] flex flex-col gap-1 text-[11px] font-bold text-[#5b5e66]">
+      {rotulo}
+      <select id={id} value={valor} onChange={e => mudar(e.target.value)}
+        className="min-h-[44px] w-full rounded-xl border border-[#D9D5C9] bg-white px-3 text-[13px] font-semibold text-[#16181D]">
+        {todos && <option value="">{todos}</option>}
+        {opcoes.map(o => <option key={o.id} value={o.id}>{o.nome}{o.n === undefined ? '' : ` (${o.n})`}</option>)}
+      </select>
+    </label>
+  )
 }
 
 export function Dobra({ titulo, children }) {

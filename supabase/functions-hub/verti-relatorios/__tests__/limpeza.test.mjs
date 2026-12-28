@@ -2,7 +2,7 @@
 // O repositório é público: nomes, números e textos daqui são inventados.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { limparGrupos, limparMensagens, limparTexto, nomeadorDeAutores } from '../limpeza.ts'
+import { limparDatas, limparGrupos, limparHistorico, limparMensagens, limparRelato, limparTexto, nomeadorDeAutores } from '../limpeza.ts'
 
 const CONTATOS = { '90001111': 'Ana Exemplo' }
 
@@ -80,4 +80,20 @@ test('cobranças também passam pela limpeza, sem mexer no resto', () => {
   assert.deepEqual(g.agenda, [c('Ligar no [telefone oculto]')])
   assert.deepEqual(g.rascunho.compromissos, [c('Conferir', 'CPF [CPF oculto]')])
   assert.equal(limparGrupos([{ id: '2', autores: [], agenda: null }])[0].agenda, null)
+})
+
+test('dinheiro não aparece em relatório, diário nem cobrança', () => {
+  assert.equal(limparRelato('Passagem até R$ 1.600,50 e frete de R$ 2 mil; sobra 300 reais'), 'Passagem até [valor oculto] e frete de [valor oculto]; sobra [valor oculto]')
+  assert.equal(limparRelato('datas previstas/reais e 9 elevadores'), 'datas previstas/reais e 9 elevadores')
+  assert.equal(limparRelato(null), null)
+  const [g] = limparGrupos([{ agenda: [{ o_que: 'Cobrar R$ 10' }] }])
+  assert.equal(g.agenda[0].o_que, 'Cobrar [valor oculto]')
+})
+
+test('histórico e datas da obra saem limpos, sem o e-mail de quem lançou', () => {
+  const h = limparHistorico({ postados: [{ data_ref: '2026-06-10', texto: 'Ligar 11 90000-2222' }], rascunhos: null })
+  assert.deepEqual(h, { postados: [{ data_ref: '2026-06-10', texto: 'Ligar [telefone oculto]' }], rascunhos: [] })
+  const { obras: [o] } = limparDatas({ obras: [{ andamento: [{ em: '2026-06-10', notas: ['Flegado manualmente pelo operador (a@exemplo.com)', 'Guias prontas, CPF 00011122233'] }, { notas: null }], diario: { texto: 'R$ 5' }, dossies: null }] })
+  assert.deepEqual(o.andamento, [{ em: '2026-06-10', pelo_escritorio: true, notas: ['Guias prontas, CPF [oculto]'] }, { pelo_escritorio: false, notas: [] }])
+  assert.equal(o.diario.texto, '[valor oculto]')
 })

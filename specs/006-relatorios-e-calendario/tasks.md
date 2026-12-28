@@ -1,0 +1,10 @@
+# Tarefas
+
+- [x] T001 Consulta das datas (`datas.ts`), rodada no banco real, só leitura
+- [x] T002 `?obra` e `?calendario` na função, testadas fora do ar (200, 400, 401, 403, 404, 405, 500 e 502)
+- [x] T003 Limpeza de dinheiro e das notas do diário, com testes e conferência em todos os dados reais, fora do repositório
+- [x] T004 Regras do calendário e do histórico, com testes
+- [x] T005 Telas Relatórios por obra e Calendário, abertas no Chromium com os dados reais das 15 obras, no computador e em largura de celular
+- [ ] T006 Build com os pacotes do projeto
+- [ ] T007 Função e merge, com "Confirmo"
+- [ ] T008 Login real, no computador e no celular
