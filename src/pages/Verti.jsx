@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Clock, LayoutDashboard, MessageCircle, ShieldCheck, UserRound, Users } from 'lucide-react'
+import { ArrowLeft, Clock, HardHat, LayoutDashboard, MessageCircle, ShieldCheck, UserRound, Users } from 'lucide-react'
 import { ROUTES, navigate, subrota } from '../lib/router'
 import { GRUPOS, PEDIDOS, PESSOA_DEMO, RESPOSTAS, TIPOS } from '../lib/vertiDados'
 import { abertos, aplicarEncerramentos, visaoDoPerfil } from '../lib/vertiMetricas'
+import Resumo from './verti/Resumo'
 import VisaoGeral from './verti/VisaoGeral'
 import Pendencias from './verti/Pendencias'
 import Conversas from './verti/Conversas'
@@ -10,7 +11,9 @@ import Verificacao from './verti/Verificacao'
 import Equipe from './verti/Equipe'
 import Grupos from './verti/Grupos'
 
-// Painel Verti (/verti). Só dados fictícios: não lê nem grava banco (specs/003-painel-verti).
+// Painel Verti (/verti). "Resumo das obras" lê os relatórios reais dos grupos (specs/004-resumo-das-obras);
+// as outras telas seguem só com dados fictícios (specs/003-painel-verti).
+const RESUMO = { slug: 'resumo', nome: 'Resumo das obras', sub: 'O último relatório de cada grupo, em uma tela só', icone: HardHat }
 const TELAS = [
   { slug: 'visao-geral', nome: 'Visão geral', sub: 'O que precisa de atenção agora', icone: LayoutDashboard, abas: true },
   { slug: 'pendencias', nome: 'Aguardando resposta', sub: 'Quem está esperando há mais tempo vem primeiro', icone: Clock, abas: true },
@@ -24,7 +27,7 @@ const TELAS = [
 function lerEndereco() {
   const [slug, resto] = subrota(ROUTES.verti)
   const atual = slug === 'indicadores' ? 'equipe' : slug // endereço antigo
-  const tela = TELAS.find(t => t.slug === atual) || TELAS[0]
+  const tela = TELAS.find(t => t.slug === atual) || RESUMO
   const grupo = tela.slug === 'conversas' ? GRUPOS.find(g => g.id === resto) : null
   const tipo = grupo?.tipo || (TIPOS.some(t => t.id === resto) ? resto : 'obras')
   return { tela, tipo, grupoId: grupo?.id || null }
@@ -46,6 +49,7 @@ function useEndereco() {
 
 export default function Verti({ onBack }) {
   const { tela, tipo, grupoId } = useEndereco()
+  const demo = tela !== RESUMO
   const [perfil, setPerfil] = useState('diretoria')
   const [encerrados, setEncerrados] = useState({})
   const [revisoes, setRevisoes] = useState({})
@@ -73,6 +77,11 @@ export default function Verti({ onBack }) {
           </button>
         </div>
         <nav aria-label="Telas do Painel Verti" className="flex flex-wrap gap-1">
+          <button onClick={() => navigate(ROUTES.verti)} aria-current={demo ? undefined : 'page'}
+            className={`flex-[1_1_150px] min-h-[46px] flex items-center gap-2.5 rounded-2xl px-3.5 text-[13px] font-bold ${demo ? 'text-[#3b3e46] hover:bg-[#F4F3EF]' : 'bg-[#16181D] text-white'}`}>
+            <HardHat className="w-[18px] h-[18px]" /><span className="flex-1 text-left">{RESUMO.nome}</span>
+          </button>
+          <p className="basis-full px-3.5 pt-3 pb-1 text-[11px] font-bold text-[#5b5e66]">Demonstração, com dados fictícios</p>
           {TELAS.map(t => {
             const ativa = t.slug === tela.slug
             const Icone = t.icone
@@ -87,7 +96,7 @@ export default function Verti({ onBack }) {
             )
           })}
         </nav>
-        <div className="rounded-2xl bg-[#F4F3EF] p-3 flex flex-col gap-1.5">
+        {demo && <div className="rounded-2xl bg-[#F4F3EF] p-3 flex flex-col gap-1.5">
           <label htmlFor="verti-perfil" className="text-[11px] font-bold text-[#5b5e66]">Pré-visualizar como</label>
           <select id="verti-perfil" value={perfil} onChange={e => setPerfil(e.target.value)} className="min-h-[44px] w-full rounded-xl border border-[#D9D5C9] bg-white px-2 text-[13px] font-semibold">
             <option value="diretoria">Diretoria</option>
@@ -95,7 +104,7 @@ export default function Verti({ onBack }) {
             <option value="colaborador">Colaborador</option>
           </select>
           <p className="text-[11px] leading-relaxed text-[#5b5e66]">Demonstração: todos os grupos, pedidos, pessoas e tempos são fictícios.</p>
-        </div>
+        </div>}
       </aside>
 
       <main className="flex-[999_1_560px] min-w-0 p-6 flex flex-col gap-5">
@@ -114,7 +123,9 @@ export default function Verti({ onBack }) {
           )}
         </div>
 
-        {negado ? (
+        {demo && <div className="text-[13px] font-semibold bg-[#FFF4C2] rounded-2xl px-4 py-3">Esta tela é uma demonstração: os dados abaixo são inventados.</div>}
+
+        {!demo ? <Resumo /> : negado ? (
           <div className="bg-white rounded-3xl p-6 text-sm">Você não tem acesso a estes grupos. O acesso é dado por grupo e por finalidade.</div>
         ) : (
           <>
