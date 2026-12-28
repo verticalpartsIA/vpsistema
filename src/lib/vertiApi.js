@@ -27,4 +27,6 @@ async function buscar(consulta, signal) {
 }
 
 export const buscarRelatorios = (signal) => buscar('', signal)
+export const buscarCalendario = (signal) => buscar('?calendario=1', signal)
+export const buscarObra = (id, signal) => buscar(`?obra=${encodeURIComponent(id)}`, signal)
 export const buscarConversa = (id, signal) => buscar(`?conversa=${encodeURIComponent(id)}`, signal)

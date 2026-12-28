@@ -7,5 +7,5 @@
 - [x] T005 Menu só com telas de dado real
 - [x] T006 Telas montadas com os dados reais dos 15 grupos em navegador simulado, com filtros, busca e erros
 - [x] T007 Build com os pacotes do projeto
-- [ ] T008 Função e merge, com "Confirmo"
+- [x] T008 Função e merge, com "Confirmo"
 - [ ] T009 Login real, no computador e no celular

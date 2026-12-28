@@ -37,6 +37,13 @@ export function limparTexto(texto: string | null, contatos: Contatos = {}): stri
     .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[e-mail oculto]')
 }
 
+// Relatórios, diário e cobranças não mostram dinheiro: o Painel Verti é sobre a obra.
+export function limparRelato(texto: string | null, contatos: Contatos = {}): string | null {
+  return limparTexto(texto, contatos)
+    ?.replace(/R\$\s?\d[\d.,]*(?:\s?(?:mil|milh(?:ão|ões))\b)?/gi, '[valor oculto]')
+    .replace(/\b\d[\d.,]*\s?(?:mil |milh(?:ão|ões) de )?reais\b/gi, '[valor oculto]') ?? null
+}
+
 // Quem não está salvo aparece no WhatsApp com o número no lugar do nome. Vira "Contato sem nome 1",
 // "2"..., para dar para distinguir quem fala sem mostrar o telefone.
 export function nomeadorDeAutores(contatos: Contatos = {}) {
@@ -59,10 +66,42 @@ export function limparMensagens(mensagens: Mensagem[] | null, contatos: Contatos
   }))
 }
 
+const limparCampos = (o: Record<string, unknown> | null, campos: string[], contatos: Contatos) =>
+  o && { ...o, ...Object.fromEntries(campos.map((c) => [c, limparRelato((o[c] as string) ?? null, contatos)])) }
+
+const CAMPOS_DO_RASCUNHO = ['texto', 'texto_postado', 'observacoes', 'nota_conferencia']
+
+// deno-lint-ignore no-explicit-any
+export function limparHistorico({ postados, rascunhos }: any, contatos: Contatos = {}) {
+  return {
+    postados: (postados ?? []).map((p: Record<string, unknown>) => limparCampos(p, ['texto'], contatos)),
+    rascunhos: (rascunhos ?? []).map((r: Record<string, unknown>) => limparCampos(r, CAMPOS_DO_RASCUNHO, contatos)),
+  }
+}
+
+// O HUB grava isto quando o escritório lança no lugar do montador. Vira uma marca, sem o e-mail de quem lançou.
+const NOTA_AUTOMATICA = /^flegado manualmente/i
+
+// deno-lint-ignore no-explicit-any
+export function limparDatas(datas: any, contatos: Contatos = {}) {
+  return {
+    ...datas,
+    // deno-lint-ignore no-explicit-any
+    obras: (datas.obras ?? []).map((o: any) => ({
+      ...o,
+      dossies: o.dossies?.map((d: Record<string, unknown>) => limparCampos(d, ['pausa_motivo'], contatos)) ?? null,
+      andamento: o.andamento?.map((a: { notas: string[] | null }) => ({
+        ...a, pelo_escritorio: (a.notas ?? []).some((n) => NOTA_AUTOMATICA.test(n)),
+        notas: (a.notas ?? []).filter((n) => !NOTA_AUTOMATICA.test(n)).map((n) => limparRelato(n, contatos)),
+      })) ?? null,
+      diario: limparCampos(o.diario, ['texto'], contatos),
+    })),
+  }
+}
+
 // deno-lint-ignore no-explicit-any
 export function limparGrupos(grupos: any[] | null, contatos: Contatos = {}) {
-  const textos = (o: Record<string, unknown> | null, campos: string[]) =>
-    o && { ...o, ...Object.fromEntries(campos.map((c) => [c, limparTexto((o[c] as string) ?? null, contatos)])) }
+  const textos = (o: Record<string, unknown> | null, campos: string[]) => limparCampos(o, campos, contatos)
   const cobrancas = (lista: unknown) => Array.isArray(lista) ? lista.map((c) => textos(c, ['o_que', 'resposta'])) : lista ?? null
   return (grupos ?? []).map((g) => {
     const nomear = nomeadorDeAutores(contatos)
@@ -71,7 +110,7 @@ export function limparGrupos(grupos: any[] | null, contatos: Contatos = {}) {
       autores: [...new Set((g.autores ?? []).map(nomear))],
       pessoas: g.pessoas?.map(nomear) ?? null,
       rascunho: g.rascunho && {
-        ...textos(g.rascunho, ['texto', 'texto_postado', 'observacoes', 'nota_conferencia']), compromissos: cobrancas(g.rascunho.compromissos),
+        ...textos(g.rascunho, CAMPOS_DO_RASCUNHO), compromissos: cobrancas(g.rascunho.compromissos),
       },
       agenda: cobrancas(g.agenda),
       postado: textos(g.postado, ['texto']),

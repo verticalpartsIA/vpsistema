@@ -1,9 +1,12 @@
 import postgres from 'npm:postgres@3.4.4'
-import { limparGrupos, limparMensagens } from './limpeza.ts'
+import { consultaDatas } from './datas.ts'
+import { limparDatas, limparGrupos, limparHistorico, limparMensagens } from './limpeza.ts'
 
 // Publicada no projeto do VP HUB (ver ../README.md). Só leitura. Entrega ao Painel Verti do portal:
 //   GET                  → todos os grupos de obra: último relatório, cobranças, pessoas e última conversa
 //   GET ?conversa=<id>   → as mensagens de UM grupo, só quando a pessoa abre a conversa dele
+//   GET ?obra=<id>       → os relatórios de todos os dias de UM grupo, com a ficha e as datas da obra
+//   GET ?calendario=1    → as datas de todas as obras
 // • Quem pode: o portal manda o login da pessoa, e esta função PERGUNTA ao vpsistema
 //   (rpc verti_pode_ver). A regra fica no banco do vpsistema; aqui não há senha nova.
 // • Leitura: conexão interna do HUB (SUPABASE_DB_URL), em transação somente leitura, porque
@@ -16,6 +19,7 @@ const ORIGENS = ['https://vpsistema.com', 'https://www.vpsistema.com']
 
 // Decisão de 28/12/2026: vale o histórico inteiro. 800 cobre todos os grupos de hoje com folga.
 const LIMITE_MENSAGENS = 800
+const LIMITE_RELATORIOS = 250 // um por dia útil: cerca de um ano
 
 function cabecalhos(req: Request) {
   const origem = req.headers.get('origin') ?? ''
@@ -58,8 +62,10 @@ Deno.serve(async (req) => {
   const situacao = await conferir(autorizacao)
   if (situacao !== 'pode') return json({ erro: situacao }, { sem_login: 401, sem_permissao: 403, permissao_indisponivel: 502 }[situacao])
 
-  const conversa = new URL(req.url).searchParams.get('conversa')
-  if (conversa !== null && !/^[0-9a-f]{12}$/.test(conversa)) return json({ erro: 'grupo' }, 400)
+  const pedido = new URL(req.url).searchParams
+  const conversa = pedido.get('conversa')
+  const obra = pedido.get('obra')
+  if ([conversa, obra].some((id) => id !== null && !/^[0-9a-f]{12}$/.test(id))) return json({ erro: 'grupo' }, 400)
 
   const dbUrl = Deno.env.get('SUPABASE_DB_URL')
   if (!dbUrl) return json({ erro: 'indisponivel' }, 500)
@@ -88,6 +94,35 @@ Deno.serve(async (req) => {
       if (!linha) return json({ erro: 'grupo' }, 404)
       const { contatos: nomes, ...resto } = linha.conversa
       return json({ ...resto, mensagens: limparMensagens(resto.mensagens, nomes) })
+    }
+
+    if (obra !== null) {
+      const linha = await sql.begin('read only', async (tx) => {
+        const [historico] = await tx`
+          select ${contatos} as contatos,
+            (select jsonb_agg(x.j) from (
+              select distinct on (r.data_ref) jsonb_build_object('data_ref', r.data_ref, 'texto', r.conteudo) as j
+              from verti_historico.relatorios r where r.grupo_jid = g.jid and r.tipo = 'relatorio'
+              order by r.data_ref desc, r.atualizado_em desc limit ${LIMITE_RELATORIOS}) x) as postados,
+            (select jsonb_agg(x.j) from (
+              select distinct on (r.data_ref, r.autor) jsonb_build_object('data_ref', r.data_ref, 'autor', r.autor, 'texto', r.texto,
+                'texto_postado', r.texto_postado, 'observacoes', r.observacoes, 'nota_conferencia', r.nota_conferencia) as j
+              from verti_historico.rascunhos r
+              where r.grupo_jid = g.jid and r.autor in ('duet', 'duet-acompanhamento') and r.status <> 'descartado'
+              order by r.data_ref desc, r.autor, r.id desc limit ${2 * LIMITE_RELATORIOS}) x) as rascunhos
+          from verti_historico.grupos g
+          where g.ativo and g.tipo = 'interno' and left(md5(g.jid), 12) = ${obra}`
+        return historico && { ...historico, datas: (await tx`${consultaDatas(tx, obra)}`)[0].datas }
+      })
+      if (!linha) return json({ erro: 'grupo' }, 404)
+      return json({ ...limparDatas(linha.datas, linha.contatos), ...limparHistorico(linha, linha.contatos) })
+    }
+
+    if (pedido.has('calendario')) {
+      const [nomes, { datas }] = await sql.begin('read only', async (tx) => [
+        (await tx`select ${contatos} as contatos`)[0].contatos, (await tx`${consultaDatas(tx, null)}`)[0],
+      ])
+      return json(limparDatas(datas, nomes))
     }
 
     const [linha] = await sql.begin('read only', (tx) => tx`

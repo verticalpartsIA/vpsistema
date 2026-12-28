@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { FILTROS, dataCurta } from '../../lib/vertiRelatorios'
-import { Cartao, Dobra, Filtros, Numeros, Selo, Texto, seloDoPrazo } from './ui'
+import { Cartao, Corrido, Dobra, Filtros, Numeros, Selo, Texto, seloDoPrazo } from './ui'
 
 const LIMITE = 5 // quantos prazos vencidos aparecem antes do "ver mais"
 
@@ -35,8 +35,6 @@ function Compromisso({ c }) {
     </li>
   )
 }
-
-const Corrido = ({ children }) => <p className="whitespace-pre-line break-words"><Texto>{children}</Texto></p>
 
 function Obra({ o }) {
   const [todos, setTodos] = useState(false)

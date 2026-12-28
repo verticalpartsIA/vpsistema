@@ -186,13 +186,14 @@ export const FILTROS = [
 // Só endereços do próprio HUB viram link.
 export function pedacos(texto) {
   const partes = []
-  const regra = /\*([^*\n]+)\*|(https:\/\/hub\.vpsistema\.com\/[^\s)]+)|(@[\p{L}]+)/gu
+  const regra = /\*([^*\n]+)\*|(https:\/\/hub\.vpsistema\.com\/[^\s)]+)|(@[\p{L}]+)|(?<![\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])/gu
   let fim = 0
   for (const m of texto.matchAll(regra)) {
     if (m.index > fim) partes.push({ tipo: 'texto', texto: texto.slice(fim, m.index) })
     if (m[1]) partes.push({ tipo: 'negrito', texto: m[1] })
     else if (m[2]) partes.push({ tipo: 'link', texto: m[2] })
-    else partes.push({ tipo: 'pessoa', texto: m[3] })
+    else if (m[3]) partes.push({ tipo: 'pessoa', texto: m[3] })
+    else partes.push({ tipo: 'italico', texto: m[4] })
     fim = m.index + m[0].length
   }
   if (fim < texto.length) partes.push({ tipo: 'texto', texto: texto.slice(fim) })

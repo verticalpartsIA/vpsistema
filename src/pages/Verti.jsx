@@ -1,28 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Clock, HardHat, MessageCircle, RefreshCw, Users } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Clock, FileText, HardHat, MessageCircle, RefreshCw, Users } from 'lucide-react'
 import { ROUTES, navigate, subrota } from '../lib/router'
 import { buscarRelatorios } from '../lib/vertiApi'
 import { montarPainel } from '../lib/vertiRelatorios'
 import { BOTAO_CLARO, BOTAO_ESCURO, Cartao } from './verti/ui'
 import Resumo from './verti/Resumo'
+import Relatorios from './verti/Relatorios'
+import Calendario from './verti/Calendario'
 import Pendencias from './verti/Pendencias'
 import Conversas from './verti/Conversas'
 import Grupos from './verti/Grupos'
 
-// Painel Verti (/verti): só dado real, lido do VP HUB (specs/004 e specs/005). "Visão geral",
+// Painel Verti (/verti): só dado real, lido do VP HUB (specs/004 a specs/006). "Visão geral",
 // "Verificação" e "Equipe" seguem em src/pages/verti com dados fictícios, fora do menu e sem rota,
 // até terem dado real (decisão de 28/12/2026).
 const TELAS = [
   { slug: 'resumo', nome: 'Resumo das obras', sub: 'O último relatório de cada grupo, em uma tela só', icone: HardHat, Tela: Resumo },
+  { slug: 'relatorios', nome: 'Relatórios por obra', sub: 'A situação de uma obra e os relatórios dela, dia a dia', icone: FileText, Tela: Relatorios },
+  { slug: 'calendario', nome: 'Calendário', sub: 'O que já aconteceu, o que é para hoje e o que vem pela frente', icone: CalendarDays, Tela: Calendario },
   { slug: 'pendencias', nome: 'Aguardando resposta', sub: 'As cobranças abertas de todas as obras. Quem espera há mais tempo vem primeiro', icone: Clock, Tela: Pendencias },
   { slug: 'conversas', nome: 'Conversas', sub: 'As mensagens de cada grupo, com as cobranças ao lado', icone: MessageCircle, Tela: Conversas },
   { slug: 'grupos', nome: 'Grupos', sub: 'Quem participa, quem cuida da obra e quais grupos estão parados', icone: Users, Tela: Grupos },
 ]
 
-// Endereço: /verti/<tela> e, nas conversas, /verti/conversas/<id do grupo>
+// Endereço: /verti/<tela>/<id do grupo> e, nos relatórios, também o dia: /verti/relatorios/<id>/2026-01-31
 function lerEndereco() {
-  const [slug, obraId] = subrota(ROUTES.verti)
-  return { tela: TELAS.find(t => t.slug === slug) || TELAS[0], obraId: obraId || null }
+  const [slug, obraId, dia] = subrota(ROUTES.verti)
+  return { tela: TELAS.find(t => t.slug === slug) || TELAS[0], obraId: obraId || null, dia: dia || null }
 }
 
 function useEndereco() {
@@ -74,9 +78,10 @@ function usePainel() {
 const horario = (iso) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
 export default function Verti({ onBack }) {
-  const { tela, obraId } = useEndereco()
+  const { tela, obraId, dia } = useEndereco()
   const { painel, erro, carregando, carregar } = usePainel()
   const { Tela } = tela
+  const ir = (...partes) => navigate([ROUTES.verti, ...partes.filter(Boolean)].join('/'))
   const abertas = painel?.obras.reduce((t, o) => t + o.compromissos.length, 0)
 
   return (
@@ -124,7 +129,7 @@ export default function Verti({ onBack }) {
         {painel ? (
           <>
             {erro && <p role="alert" className="text-[13px] font-semibold bg-[#FBDCD9] text-[#8a1c14] rounded-2xl px-4 py-3">{erro} Abaixo está o que foi lido antes.</p>}
-            <Tela painel={painel} obraId={obraId} abrirConversa={id => navigate(`${ROUTES.verti}/conversas/${id}`)} />
+            <Tela painel={painel} obraId={obraId} dia={dia} ir={ir} abrirConversa={id => ir('conversas', id)} />
           </>
         ) : (
           <Cartao className="flex flex-col items-start gap-3">

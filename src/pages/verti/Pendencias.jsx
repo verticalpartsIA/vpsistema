@@ -1,20 +1,7 @@
 import { useState } from 'react'
 import { dataCurta } from '../../lib/vertiRelatorios'
 import { PRAZOS, filtrarFila, montarFila, pessoasDaFila } from '../../lib/vertiConversas'
-import { Cartao, Filtros, Numeros, Selo, Texto, dias, seloDoPrazo } from './ui'
-
-function Escolha({ id, rotulo, valor, mudar, todos, opcoes }) {
-  return (
-    <label htmlFor={id} className="flex-[1_1_220px] max-w-[340px] flex flex-col gap-1 text-[11px] font-bold text-[#5b5e66]">
-      {rotulo}
-      <select id={id} value={valor} onChange={e => mudar(e.target.value)}
-        className="min-h-[44px] w-full rounded-xl border border-[#D9D5C9] bg-white px-3 text-[13px] font-semibold text-[#16181D]">
-        <option value="">{todos}</option>
-        {opcoes.map(o => <option key={o.id} value={o.id}>{o.nome} ({o.n})</option>)}
-      </select>
-    </label>
-  )
-}
+import { Cartao, Escolha, Filtros, Numeros, Selo, Texto, dias, seloDoPrazo } from './ui'
 
 function Item({ c, abrirConversa }) {
   const [tom, prazo] = seloDoPrazo(c)
