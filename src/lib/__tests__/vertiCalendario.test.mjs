@@ -110,6 +110,12 @@ test('passado, hoje e futuro, com as cobranças vencidas à parte', () => {
   assert.equal(filtrarEventos(c.eventos, { obra: 'outra' }).length, 0)
 })
 
+test('prazo vencido que só está no diário continua no passado, e não vai para a contagem à parte', () => {
+  const texto = '## Compromissos\n| Quem | O que | Prazo | Situação |\n|---|---|---|---|\n| Bruno | Liberar o poço | 01/06/2026 | aberto |'
+  const t = separarNoTempo(montar({ diario: { texto, atualizado: '2026-06-09T12:00:00Z' } }).eventos)
+  assert.deepEqual([t.passou.map(e => e.itens), t.vencidas], [[['Bruno: Liberar o poço']], 0])
+})
+
 test('grade do mês começa no domingo e cobre o mês inteiro', () => {
   const junho = diasDoMes('2026-06')
   assert.equal(junho[0].iso, '2026-05-31')

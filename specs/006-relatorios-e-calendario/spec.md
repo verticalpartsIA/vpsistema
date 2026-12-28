@@ -12,7 +12,7 @@ Acompanhar uma obra do começo ao fim, e ver em um lugar só as datas de todas, 
 - [FR04] Cada data mostra a fonte. Quando duas fontes divergem, as duas aparecem com o aviso.
 - [FR05] Data que falta é dita: a tela lista por obra o que não tem data, para o calendário vazio não parecer tranquilidade.
 - [FR06] Data com ano absurdo não entra no mês: vai para a lista a corrigir no HUB.
-- [FR07] Data prevista que passou sem registro da data real aparece como "passou sem confirmação". Cobrança vencida fica à parte, porque tem tela própria.
+- [FR07] Data prevista que passou sem registro da data real aparece como "passou sem confirmação". Cobrança vencida do grupo fica à parte, porque tem tela própria; o prazo vencido que só está no diário continua no calendário.
 - [FR08] Nenhum valor em dinheiro nos relatórios, no diário e nas cobranças. Os dados pessoais seguem ocultos como na spec 005.
 - [FR09] Mesma permissão da spec 004, decidida no banco (`verti_pode_ver`). Nada real no repositório nem guardado no navegador.
 

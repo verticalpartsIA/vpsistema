@@ -146,7 +146,7 @@ export default function Calendario({ painel, obraId, ir }) {
         <Coluna key={`p${obra}${tipo}`} titulo="Passou sem confirmação" ponto={TEMPO.passou.ponto} eventos={tempo.passou} vazio="Nenhuma data vencida sem registro." comObra={!obra}>
           {tempo.vencidas > 0 && (
             <button onClick={() => ir('pendencias')} className="self-start min-h-[44px] text-left text-xs font-bold underline">
-              {quantos(tempo.vencidas, 'cobrança ou prazo vencido', 'cobranças e prazos vencidos')} à parte: ver em Aguardando resposta
+              {quantos(tempo.vencidas, 'cobrança vencida', 'cobranças vencidas')} à parte: ver em Aguardando resposta
             </button>
           )}
         </Coluna>
