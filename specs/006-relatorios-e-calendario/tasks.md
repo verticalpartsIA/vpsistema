@@ -7,5 +7,6 @@
 - [x] T005 Telas Relatórios por obra e Calendário, abertas no Chromium com os dados reais das 15 obras, no computador e em largura de celular
 - [x] T006 Build com os pacotes do projeto
 - [x] T007 Função e merge, com "Confirmo"
-- [ ] T008 Login real, no computador e no celular
-- [ ] T009 Prazo vencido que só está no diário aparece em "Passou sem confirmação", com "Confirmo"
+- [ ] T008 Login real, no computador (feito em 28/12) e no celular
+- [x] T009 Prazo vencido que só está no diário aparece em "Passou sem confirmação", com "Confirmo"
+- [ ] T010 O mês inteiro cabe na janela do computador, com "Confirmo"

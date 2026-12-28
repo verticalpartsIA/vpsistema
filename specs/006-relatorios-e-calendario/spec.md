@@ -9,6 +9,7 @@ Acompanhar uma obra do começo ao fim, e ver em um lugar só as datas de todas, 
 - [FR01] **Relatórios por obra**: escolher a obra e ler os relatórios dia a dia, do mais recente ao mais antigo, com o que foi postado separado do rascunho.
 - [FR02] Ao lado, a ficha da obra: equipamentos, etapa, avanço da montagem, início e término, datas mais próximas e o diário que a Verti mantém.
 - [FR03] **Calendário**: o mês, com navegação, e as listas do que passou sem confirmação, do que é para hoje e do que vem pela frente. Filtros por obra e por tipo.
+- [FR03a] No computador, o mês inteiro (até 6 semanas) cabe na janela sem rolar, com 1366 px de largura ou mais. Cada dia mostra os eventos que couberem e diz quantos faltam; ao escolher o dia, todos aparecem ao lado do mês.
 - [FR04] Cada data mostra a fonte. Quando duas fontes divergem, as duas aparecem com o aviso.
 - [FR05] Data que falta é dita: a tela lista por obra o que não tem data, para o calendário vazio não parecer tranquilidade.
 - [FR06] Data com ano absurdo não entra no mês: vai para a lista a corrigir no HUB.
