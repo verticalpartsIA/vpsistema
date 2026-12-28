@@ -14,6 +14,8 @@ export const TIPOS = [
   { id: 'prazos', nome: 'Cobranças e prazos' },
 ]
 
+const COBRANCAS = 'Cobranças do grupo'
+
 const unir = (lista) => (lista.length < 2 ? lista.join('') : `${lista.slice(0, -1).join(', ')} e ${lista.at(-1)}`)
 
 export function nomeDoEquipamento(e) {
@@ -122,7 +124,7 @@ function eventosDaObra(o, obra, hoje) {
   }
 
   const cobrancas = obra.compromissos.filter(c => c.data)
-  for (const c of cobrancas) por('prazos', c.data, 'Cobranças do grupo', { itens: [`${c.responsavel || 'Sem responsável'}: ${c.oQue}`], fonte: 'Cobranças do grupo da obra' })
+  for (const c of cobrancas) por('prazos', c.data, COBRANCAS, { itens: [`${c.responsavel || 'Sem responsável'}: ${c.oQue}`], fonte: 'Cobranças do grupo da obra' })
 
   // O diário repete parte das cobranças: mesma data e mesma pessoa contam uma vez só.
   const atualizado = o.diario?.atualizado ? hojeEmSaoPaulo(new Date(o.diario.atualizado)) : hoje
@@ -198,7 +200,7 @@ export function nomeCurto({ titulo }) {
   return {
     'Início da instalação': 'Início', 'Instalação começou': 'Início', 'Término da instalação': 'Término', 'Instalação terminou': 'Término',
     'Material na obra': 'Material', 'Chegada do material na obra': 'Material', 'Equipamento entregue': 'Entrega', 'Carga entregue': 'Entrega',
-    'Fim da pausa da obra': 'Fim da pausa', 'Etapas da montagem': 'Montagem', 'Cobranças do grupo': 'Cobrança', 'Prazos do diário da obra': 'Prazo',
+    'Fim da pausa da obra': 'Fim da pausa', 'Etapas da montagem': 'Montagem', [COBRANCAS]: 'Cobrança', 'Prazos do diário da obra': 'Prazo',
   }[titulo] ?? 'Diário'
 }
 
@@ -206,14 +208,16 @@ export function filtrarEventos(eventos, { obra = '', tipo = '' } = {}) {
   return eventos.filter(e => (!obra || e.obraId === obra) && (!tipo || e.tipo === tipo))
 }
 
-// Passado, presente e futuro. As cobranças vencidas ficam de fora do passado: já têm tela própria.
+// Passado, presente e futuro. As cobranças vencidas do grupo ficam de fora do passado: já estão em
+// "Aguardando resposta". O prazo que só existe no diário não está lá, então continua aqui.
 export function separarNoTempo(eventos) {
-  const vencidas = eventos.filter(e => e.situacao === 'passou' && e.tipo === 'prazos')
+  const temTela = (e) => e.titulo === COBRANCAS
+  const passou = eventos.filter(e => e.situacao === 'passou')
   return {
-    passou: eventos.filter(e => e.situacao === 'passou' && e.tipo !== 'prazos').reverse(),
+    passou: passou.filter(e => !temTela(e)).reverse(),
     hoje: eventos.filter(e => e.situacao === 'hoje'),
     previsto: eventos.filter(e => e.situacao === 'previsto'),
-    vencidas: vencidas.reduce((t, e) => t + e.itens.length, 0),
+    vencidas: passou.filter(temTela).reduce((t, e) => t + e.itens.length, 0),
   }
 }
 
