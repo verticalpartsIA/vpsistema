@@ -5,5 +5,6 @@
 - [x] T003 Regras puras e testes (`src/lib/__tests__/vertiRelatorios.test.mjs`)
 - [x] T004 Tela, rota e cartão do início
 - [x] T005 Conferência no navegador com Supabase simulado, no computador e no celular
-- [ ] T006 Migration, função e merge, cada um com "Confirmo"
-- [ ] T007 Login real com 2FA e teste com usuário sem poderes plenos
+- [x] T006 Migration, função e merge, cada um com "Confirmo"
+- [x] T007 Login real (a função respondeu 200 em 28/12/2026)
+- [ ] T008 Teste com usuário sem poderes plenos

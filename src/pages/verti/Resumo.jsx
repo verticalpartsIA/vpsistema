@@ -1,21 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronDown, RefreshCw } from 'lucide-react'
-import { buscarRelatorios } from '../../lib/vertiApi'
-import { FILTROS, dataCurta, montarPainel, pedacos } from '../../lib/vertiRelatorios'
-import { BOTAO_CLARO, BOTAO_ESCURO, Cartao, Selo } from './ui'
+import { useState } from 'react'
+import { FILTROS, dataCurta } from '../../lib/vertiRelatorios'
+import { Cartao, Dobra, Filtros, Numeros, Selo, Texto, seloDoPrazo } from './ui'
 
 const LIMITE = 5 // quantos prazos vencidos aparecem antes do "ver mais"
-
-const dias = (n) => (n === 1 ? '1 dia' : `${n} dias`)
-const horario = (iso) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-
-function Texto({ children }) {
-  return pedacos(children).map((p, i) =>
-    p.tipo === 'negrito' ? <strong key={i} className="font-extrabold">{p.texto}</strong>
-      : p.tipo === 'pessoa' ? <span key={i} className="font-bold text-[#163C78]">{p.texto}</span>
-        : p.tipo === 'link' ? <a key={i} href={p.texto} target="_blank" rel="noreferrer" className="font-bold underline">abrir no HUB</a>
-          : <span key={i}>{p.texto}</span>)
-}
 
 function Secao({ titulo, n, cor, children }) {
   return (
@@ -37,9 +24,7 @@ function Itens({ lista }) {
 }
 
 function Compromisso({ c }) {
-  const [tom, rotulo] = c.quando === 'vencido' ? ['vermelho', `há ${dias(c.atraso)}`]
-    : c.quando === 'hoje' ? ['amarelo', 'vence hoje']
-      : c.quando === 'a_vencer' ? ['neutro', `até ${c.prazo}`] : ['neutro', c.prazo || 'sem data']
+  const [tom, rotulo] = seloDoPrazo(c)
   return (
     <li className="flex items-start gap-3 py-2 border-t border-[#EFEDE6] first:border-t-0">
       <span className="flex-1 min-w-0 text-[13px] leading-relaxed">
@@ -48,17 +33,6 @@ function Compromisso({ c }) {
       </span>
       <Selo tom={tom}>{rotulo}</Selo>
     </li>
-  )
-}
-
-function Dobra({ titulo, children }) {
-  return (
-    <details className="group rounded-2xl bg-[#F4F3EF]">
-      <summary className="flex items-center justify-between gap-2 min-h-[44px] px-4 cursor-pointer text-xs font-bold list-none [&::-webkit-details-marker]:hidden">
-        {titulo}<ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" />
-      </summary>
-      <div className="px-4 pb-4 text-[13px] leading-relaxed">{children}</div>
-    </details>
   )
 }
 
@@ -114,81 +88,18 @@ function Obra({ o }) {
   )
 }
 
-export default function Resumo() {
-  const [painel, setPainel] = useState(null)
-  const [erro, setErro] = useState(null)
-  const [carregando, setCarregando] = useState(true)
+export default function Resumo({ painel }) {
   const [filtro, setFiltro] = useState('todas')
-  const pedido = useRef(null)
-
-  const carregar = useCallback(async () => {
-    pedido.current?.abort()
-    const controle = new AbortController()
-    pedido.current = controle
-    setCarregando(true)
-    try {
-      const resposta = await buscarRelatorios(controle.signal)
-      if (controle.signal.aborted) return
-      setPainel(montarPainel(resposta))
-      setErro(null)
-    } catch (e) {
-      if (controle.signal.aborted) return
-      setErro(e.message)
-    }
-    setCarregando(false)
-  }, [])
-
-  useEffect(() => {
-    carregar()
-    return () => pedido.current?.abort()
-  }, [carregar])
-
-  if (!painel) {
-    return (
-      <Cartao className="flex flex-col items-start gap-3">
-        <p role="status" className="text-sm font-semibold">{carregando ? 'Buscando os relatórios das obras…' : erro}</p>
-        {!carregando && <button className={BOTAO_ESCURO} onClick={carregar}>Tentar de novo</button>}
-      </Cartao>
-    )
-  }
-
   const { totais } = painel
-  const ativo = FILTROS.find(f => f.id === filtro)
-  const obras = painel.obras.filter(ativo.passa)
-  const numeros = [
-    ['Obras com novidade', totais.novidade], ['Problemas', totais.problemas], ['Prazos vencidos', totais.vencidos],
-    ['Vencem hoje', totais.hoje], ['Perguntas em aberto', totais.perguntas],
-  ]
+  const obras = painel.obras.filter(FILTROS.find(f => f.id === filtro).passa)
 
   return (
     <>
-      <section className="bg-brand rounded-3xl p-5 flex flex-wrap gap-3">
-        {numeros.map(([nome, n]) => (
-          <div key={nome} className="flex-[1_1_120px]">
-            <div className="text-4xl font-extrabold leading-tight">{n}</div>
-            <div className="text-xs font-bold">{nome}</div>
-          </div>
-        ))}
-      </section>
-
-      {erro && <p role="alert" className="text-[13px] font-semibold bg-[#FBDCD9] text-[#8a1c14] rounded-2xl px-4 py-3">{erro} Abaixo está o que foi lido antes.</p>}
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          {FILTROS.map(f => (
-            <button key={f.id} onClick={() => setFiltro(f.id)} aria-pressed={f.id === filtro}
-              className={`min-h-[44px] rounded-full px-4 text-[13px] font-bold ${f.id === filtro ? 'bg-[#16181D] text-white' : 'bg-white border border-[#E6E3DA]'}`}>
-              {f.nome} {painel.obras.filter(f.passa).length}
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center gap-3">
-          {painel.geradoEm && <span className="text-[11px] text-[#5b5e66]">Lido em {horario(painel.geradoEm)}</span>}
-          <button className={`${BOTAO_CLARO} flex items-center gap-2`} onClick={carregar} disabled={carregando}>
-            <RefreshCw className={`w-4 h-4 ${carregando ? 'animate-spin' : ''}`} /> Atualizar
-          </button>
-        </div>
-      </div>
+      <Numeros lista={[
+        ['Obras com novidade', totais.novidade], ['Problemas', totais.problemas], ['Prazos vencidos', totais.vencidos],
+        ['Vencem hoje', totais.hoje], ['Perguntas em aberto', totais.perguntas],
+      ]} />
+      <Filtros atual={filtro} escolher={setFiltro} opcoes={FILTROS.map(f => ({ ...f, n: painel.obras.filter(f.passa).length }))} />
 
       {obras.length === 0
         ? <Cartao><p className="text-sm">Nenhuma obra neste filtro.</p></Cartao>

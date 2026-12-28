@@ -1,92 +1,149 @@
-import { abertos, formatarTempo, marcos } from '../../lib/vertiMetricas'
-import { Avatar, BOTAO_CLARO, BOTAO_ESCURO, COBERTURA, Cartao, LADO, Selo } from './ui'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Search } from 'lucide-react'
+import { buscarConversa } from '../../lib/vertiApi'
+import { dataCurta } from '../../lib/vertiRelatorios'
+import { montarDias, montarFila, rotuloDaMidia } from '../../lib/vertiConversas'
+import { Avatar, BOTAO_ESCURO, Cartao, Selo, Texto, dias, seloDoPrazo } from './ui'
 
-function Ficha({ grupo }) {
-  const linhas = [
-    ['Quem deve responder', grupo.quem], ['Participantes', grupo.participantes],
-    ['Leitura', COBERTURA[grupo.cobertura].rotulo], ['Prazo de resposta', 'Não definido. O tempo é corrido.'],
-  ]
+const LONGO = 600 // a partir daqui o texto vem recolhido (os relatórios da Verti são longos)
+
+const diaDaSemana = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC', weekday: 'long' })
+
+function Corpo({ children }) {
+  const [aberto, setAberto] = useState(false)
+  const longo = children.length > LONGO
   return (
-    <aside className="flex-[1_1_240px] bg-[#16181D] text-white rounded-3xl p-5 flex flex-col gap-4">
-      <div>
-        <div className="text-lg font-extrabold">{grupo.nome}</div>
-        <div className="text-xs text-[#C9CBD1] mt-1">{grupo.resumo}</div>
+    <>
+      <p className={`whitespace-pre-line break-words text-sm leading-relaxed ${longo && !aberto ? 'line-clamp-6' : ''}`}><Texto>{children}</Texto></p>
+      {longo && <button onClick={() => setAberto(a => !a)} aria-expanded={aberto} className="self-start min-h-[32px] text-xs font-bold underline">{aberto ? 'Mostrar menos' : 'Ver tudo'}</button>}
+    </>
+  )
+}
+
+function Balao({ m }) {
+  return (
+    <li className={`flex items-end gap-2 ${m.verti ? 'flex-row-reverse' : ''}`}>
+      <Avatar nome={m.autor} className="w-8 h-8" />
+      <div className={`min-w-0 max-w-[560px] rounded-2xl px-3.5 py-2.5 flex flex-col gap-1 ${m.verti ? 'bg-[#FFE680] rounded-br-sm' : 'bg-white rounded-bl-sm'}`}>
+        <div className="text-[11px] font-bold">{m.autor}{m.encaminhada && <span className="font-semibold text-[#5b5e66]"> · encaminhada</span>}</div>
+        {m.midia && <div className="text-xs font-semibold text-[#5b5e66] break-words">[{rotuloDaMidia(m)}]{m.arquivo && ` ${m.arquivo}`}</div>}
+        {m.texto && <Corpo>{m.texto}</Corpo>}
+        {m.transcricao && (
+          <div className="rounded-xl bg-[#F4F3EF] px-3 py-2">
+            <div className="text-[11px] font-bold text-[#5b5e66]">{m.midia === 'áudio' ? 'Transcrição do áudio' : 'Texto do documento'}</div>
+            <Corpo>{m.transcricao}</Corpo>
+          </div>
+        )}
+        <div className="text-[11px] text-[#55575e]">{m.hora}</div>
       </div>
-      {linhas.map(([rotulo, valor]) => (
-        <div key={rotulo} className="border-t border-[#33363F] pt-3">
-          <div className="text-[11px] font-bold text-brand">{rotulo}</div>
-          <div className="text-[13px] mt-1">{valor}</div>
-        </div>
-      ))}
+    </li>
+  )
+}
+
+function Cobrancas({ obra }) {
+  const fila = montarFila([obra])
+  return (
+    <aside className="flex-[1_1_280px] flex flex-col gap-4">
+      <Cartao className="flex flex-col gap-2">
+        <h2 className="text-sm font-extrabold">Cobranças abertas <span className="text-[#5b5e66]">{fila.length}</span></h2>
+        {fila.length === 0 && <p className="text-[13px] text-[#5b5e66]">{obra.relatorio ? 'Nenhuma cobrança aberta no último relatório.' : 'Este grupo ainda não tem lista de cobranças.'}</p>}
+        <ul className="flex flex-col">
+          {fila.map(c => {
+            const [tom, prazo] = seloDoPrazo(c)
+            return (
+              <li key={c.id} className="flex flex-col items-start gap-1.5 py-3 border-t border-[#EFEDE6] first:border-t-0">
+                <span className="text-[13px] leading-relaxed break-words"><span className="font-bold text-[#163C78]">{c.responsavel || 'Sem responsável'}</span>: <Texto>{c.oQue}</Texto></span>
+                {c.resposta && <span className="text-xs text-[#5b5e66]">Resposta até agora: {c.resposta}</span>}
+                <span className="flex flex-wrap items-center gap-2">
+                  <Selo tom={tom}>{prazo}</Selo>
+                  {c.espera !== null && <span className="text-[11px] text-[#5b5e66]">{c.espera === 0 ? 'cobrado hoje' : `espera há ${dias(c.espera)}`}</span>}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      </Cartao>
     </aside>
   )
 }
 
-export default function Conversas({ grupos, pedidos, grupoId, abrirConversa, podeEncerrar, encerrar }) {
-  const grupo = grupos.find(g => g.id === grupoId) || grupos[0]
-  if (!grupo) return null
-  const doGrupo = pedidos.filter(p => p.grupo === grupo.id).sort((a, b) => b.min - a.min)
+export default function Conversas({ painel, obraId, abrirConversa }) {
+  const obras = [...painel.obras].sort((a, b) => (b.ultimaConversa ?? '').localeCompare(a.ultimaConversa ?? '') || a.nome.localeCompare(b.nome, 'pt-BR'))
+  const obra = obras.find(o => o.id === obraId) || obras[0]
+  const [estado, setEstado] = useState({ id: null, conversa: null, erro: null })
+  const [tentativa, setTentativa] = useState(0)
+  const [busca, setBusca] = useState('')
+  const rolagem = useRef(null)
+  const id = obra?.id
+
+  // Só a conversa aberta é buscada, e nada fica guardado no navegador.
+  useEffect(() => {
+    if (!id) return
+    const controle = new AbortController()
+    buscarConversa(id, controle.signal)
+      .then(conversa => setEstado({ id, conversa, erro: null }))
+      .catch(e => { if (!controle.signal.aborted) setEstado({ id, conversa: null, erro: e.message }) })
+    return () => controle.abort()
+  }, [id, painel.geradoEm, tentativa])
+
+  const atual = estado.id === id ? estado : { conversa: null, erro: null }
+  const lista = useMemo(() => montarDias(atual.conversa?.mensagens, busca), [atual.conversa, busca])
+
+  // Como no WhatsApp: abre na mensagem mais recente.
+  useEffect(() => { if (rolagem.current) rolagem.current.scrollTop = rolagem.current.scrollHeight }, [lista])
+
+  if (!obra) return <Cartao><p className="text-sm">Nenhum grupo de obra ativo.</p></Cartao>
+  const { conversa, erro } = atual
 
   return (
     <>
-      <div className="flex flex-wrap gap-1.5">
-        {grupos.map(g => {
-          const n = abertos(pedidos).filter(p => p.grupo === g.id).length
-          return (
-            <button key={g.id} onClick={() => abrirConversa(g.id)} aria-pressed={g.id === grupo.id}
-              className={`min-h-[42px] rounded-full px-4 text-xs font-bold ${g.id === grupo.id ? 'bg-[#16181D] text-white' : 'bg-white text-[#3b3e46]'}`}>
-              {g.nome}{n ? ` · ${n}` : ''}
-            </button>
-          )
-        })}
+      <div className="flex gap-1.5 overflow-x-auto pb-1 md:flex-wrap md:overflow-visible">
+        {obras.map(o => (
+          <button key={o.id} onClick={() => { setBusca(''); abrirConversa(o.id) }} aria-pressed={o.id === id}
+            className={`flex-none min-h-[44px] rounded-full px-4 text-xs font-bold ${o.id === id ? 'bg-[#16181D] text-white' : 'bg-white text-[#3b3e46]'}`}>
+            {o.nome}{o.compromissos.length ? ` · ${o.compromissos.length}` : ''}
+          </button>
+        ))}
       </div>
 
       <div className="flex flex-wrap items-start gap-4">
-        <div className="flex-[3_1_440px] min-w-0 flex flex-col gap-3.5">
-          {doGrupo.length === 0 && (
-            <Cartao className="text-[13px]">
-              {grupo.cobertura === 'indisponivel' ? 'Sem dados: a coleta está indisponível. Não dá para afirmar que não há pendência.' : 'Nenhum pedido de exemplo neste grupo.'}
-            </Cartao>
+        <Cartao className="flex-[3_1_440px] min-w-0 flex flex-col gap-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-lg font-extrabold tracking-tight">{obra.nome}</h2>
+              <p className="text-[11px] text-[#5b5e66]">
+                {obra.ultimaConversa ? `Última conversa da equipe em ${dataCurta(obra.ultimaConversa)}` : 'Sem conversa da equipe no grupo'}
+                {conversa && ` · ${conversa.total > conversa.mensagens.length ? `as ${conversa.mensagens.length} mensagens mais recentes de ${conversa.total}` : `${conversa.total} mensagens`}`}
+              </p>
+            </div>
+            <label className="flex-[1_1_200px] max-w-[320px] flex items-center gap-2 min-h-[44px] rounded-full border border-[#D9D5C9] px-4">
+              <Search className="w-4 h-4 text-[#5b5e66]" />
+              <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar nesta conversa" aria-label="Buscar nesta conversa"
+                className="flex-1 min-w-0 bg-transparent text-[13px] outline-none" />
+            </label>
+          </div>
+
+          {!conversa ? (
+            <div className="flex flex-col items-start gap-3 rounded-2xl bg-[#F4F3EF] p-5">
+              <p role="status" className="text-sm font-semibold">{erro || 'Buscando a conversa…'}</p>
+              {erro && <button className={BOTAO_ESCURO} onClick={() => { setEstado({ id: null, conversa: null, erro: null }); setTentativa(t => t + 1) }}>Tentar de novo</button>}
+            </div>
+          ) : (
+            <div ref={rolagem} tabIndex={0} aria-label={`Mensagens de ${obra.nome}`} className="h-[70vh] overflow-y-auto rounded-2xl bg-[#EFEDE6] p-3.5 flex flex-col gap-4">
+              {lista.length === 0 && <p className="text-sm">{busca.trim() ? 'Nenhuma mensagem com este texto.' : 'Nenhuma mensagem guardada deste grupo.'}</p>}
+              {lista.map(d => (
+                <section key={d.dia} className="flex flex-col gap-2.5">
+                  <h3 className="self-center rounded-full bg-white px-3 py-1 text-[11px] font-bold">{dataCurta(d.dia)}/{d.dia.slice(0, 4)}, {diaDaSemana(d.dia)}</h3>
+                  <ul className="flex flex-col gap-2.5">{d.mensagens.map((m, i) => <Balao key={i} m={m} />)}</ul>
+                </section>
+              ))}
+            </div>
           )}
-          {doGrupo.map(p => (
-            <Cartao key={p.id} className="flex flex-col gap-3.5">
-              <div className="flex flex-wrap justify-between items-center gap-2">
-                <div>
-                  <h2 className="text-base font-extrabold">{p.titulo}</h2>
-                  <span className="text-xs text-[#5b5e66]">{p.assunto} · responsável {p.atribuicao}{p.responsavel ? `: ${p.responsavel}` : ''}</span>
-                </div>
-                <Selo tom={LADO[p.lado].tom}>{p.lado === 'resolvido' ? 'Resolvido' : `${LADO[p.lado].rotulo} há ${formatarTempo(p.min)}`}</Selo>
-              </div>
-              <div className="flex gap-1.5">
-                {marcos(p).map(x => (
-                  <div key={x.nome} className="flex-1 flex flex-col gap-1.5">
-                    <span className={`h-1.5 rounded-full ${x.feito ? 'bg-brand' : 'bg-[#E9E7E0]'}`} />
-                    <span className={`text-[11px] font-bold ${x.feito ? '' : 'text-[#6b6e76]'}`}>{x.nome}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="flex flex-col gap-2.5 bg-[#F4F3EF] rounded-2xl p-3.5">
-                {p.mensagens.map((msg, i) => (
-                  <div key={i} className={`flex items-end gap-2 ${msg.nosso ? 'flex-row-reverse' : ''}`}>
-                    <Avatar nome={msg.autor} className="w-8 h-8" />
-                    <div className={`max-w-[480px] rounded-2xl px-3.5 py-3 ${msg.nosso ? 'bg-[#FFE680] rounded-br-sm' : 'bg-white rounded-bl-sm'}`}>
-                      <div className="text-[11px] font-bold">{msg.autor}</div>
-                      <div className="text-sm mt-0.5">{msg.texto}</div>
-                      {msg.quando.split(' · ').map((parte, k) => (
-                        <div key={k} className={parte.startsWith('respondeu em')
-                          ? 'inline-block mt-1.5 rounded-full bg-[#16181D] text-white px-2.5 py-0.5 text-[11px] font-bold'
-                          : 'text-[11px] text-[#55575e] mt-1.5'}>{parte}</div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {podeEncerrar && p.lado !== 'resolvido' && <button className={`${BOTAO_ESCURO} self-start`} onClick={() => encerrar(p.id, true)}>Marcar como resolvido</button>}
-              {p.encerradoPorPessoa && <button className={`${BOTAO_CLARO} self-start`} onClick={() => encerrar(p.id, false)}>Reabrir</button>}
-            </Cartao>
-          ))}
-        </div>
-        <Ficha grupo={grupo} />
+          <p className="text-[11px] leading-relaxed text-[#5b5e66]">
+            Fotos, vídeos e arquivos não ficam guardados. Telefones, documentos pessoais, placas e e-mails são ocultados antes de chegar à tela.
+          </p>
+        </Cartao>
+        <Cobrancas obra={obra} />
       </div>
     </>
   )

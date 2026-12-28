@@ -29,6 +29,7 @@ export function lerPrazo(prazo, referencia) {
     .sort((a, b) => Math.abs(diasEntre(referencia, a)) - Math.abs(diasEntre(referencia, b)))[0] ?? null
 }
 
+export const semAcento = (t) => (t ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const semMarcas = (t) => t.replace(/[*_]/g, '').trim()
 const EMOJI_INICIAL = /^(?:\p{Extended_Pictographic}\uFE0F?\u200D?)+\s*/u
 
@@ -99,9 +100,10 @@ export function lerCompromissos(lista, referencia, hoje) {
     .map(c => {
       const data = lerPrazo(c.prazo, referencia)
       const atraso = data ? diasEntre(data, hoje) : null
+      const desde = lerPrazo(c.cobrado_desde, referencia)
       return {
         n: c.n, oQue: c.o_que ?? '', responsavel: c.responsavel || null, resposta: c.resposta || null,
-        cobradoDesde: c.cobrado_desde || null, data, atraso,
+        desde, espera: desde ? Math.max(0, diasEntre(desde, hoje)) : null, data, atraso,
         prazo: data ? dataCurta(data) : /\d/.test(c.prazo ?? '') ? c.prazo : null,
         quando: atraso === null ? 'sem_data' : atraso > 0 ? 'vencido' : atraso === 0 ? 'hoje' : 'a_vencer',
       }
@@ -120,6 +122,12 @@ export function relatorioAtrasado(dataRelatorio, agora = new Date()) {
   return dataRelatorio < esperado
 }
 
+// Sem conversa da equipe há mais de uma semana. As mensagens da própria Verti não contam.
+export const DIAS_PARADO = 7
+
+const primeiroNome = (nome) => semAcento(nome).split(/[\s|]+/)[0]
+const mesmaPessoa = (a, b) => primeiroNome(a) === primeiroNome(b)
+
 const nomeDoGrupo = (nome) => (nome ?? '').replace(/^\s*\(?interno\)?\s*/i, '').replace(/^\((.*)\)$/, '$1').trim()
 
 export function montarObra(grupo, agora = new Date()) {
@@ -127,12 +135,17 @@ export function montarObra(grupo, agora = new Date()) {
   const relatorio = escolherRelatorio(grupo)
   const doDia = relatorio && grupo.rascunho?.data_ref === relatorio.data ? grupo.rascunho : null
   const lido = lerRelatorio(relatorio?.texto)
-  const compromissos = relatorio
-    ? lerCompromissos(doDia?.compromissos?.length ? doDia.compromissos : grupo.agenda, relatorio.data, hoje) : []
+  const compromissos = lerCompromissos(doDia?.compromissos?.length ? doDia.compromissos : grupo.agenda, relatorio?.data ?? hoje, hoje)
   const ac = grupo.acompanhamento
+  const ultimaConversa = grupo.ultima_conversa ? hojeEmSaoPaulo(new Date(grupo.ultima_conversa)) : null
+  const semConversa = ultimaConversa ? diasEntre(ultimaConversa, hoje) : null
+  const pessoas = grupo.pessoas ?? []
   return {
-    id: grupo.nome, nome: lido.obra || nomeDoGrupo(grupo.nome), grupo: grupo.nome, 
-    ultimaConversa: grupo.ultima_conversa ? hojeEmSaoPaulo(new Date(grupo.ultima_conversa)) : null,
+    id: grupo.id, nome: lido.obra || nomeDoGrupo(grupo.nome), grupo: nomeDoGrupo(grupo.nome),
+    codigo: grupo.obra || null, cliente: grupo.cliente || null, mensagens: grupo.mensagens ?? 0,
+    ultimaConversa, semConversa, parado: semConversa === null || semConversa > DIAS_PARADO,
+    pessoas, autores: grupo.autores ?? [],
+    gestores: (grupo.gestores ?? []).map(nome => ({ nome, noGrupo: !pessoas.length || pessoas.some(p => mesmaPessoa(p, nome)) })),
     relatorio: relatorio && {
       data: relatorio.data, foiPostado: relatorio.foiPostado, atrasado: relatorioAtrasado(relatorio.data, agora), texto: lido.texto,
     },
