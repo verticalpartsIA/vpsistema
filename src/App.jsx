@@ -118,7 +118,7 @@ function App() {
     if (path === ROUTES.login) return nextPathRef.current || ROUTES.dashboard
     if (ADMIN_PATHS.includes(path)) {
       if (access === undefined) return null
-      // /verti: enquanto for demonstração, só poderes plenos (sistema novo nasce fechado)
+      // /verti: só poderes plenos. Aqui é só a tela; quem protege os relatórios é o banco (verti_pode_ver)
       const allowed = path === ROUTES.admin ? Boolean(access.power)
         : path === ROUTES.verti ? access.power === 'plenos'
         : access.level === 'Administrador'

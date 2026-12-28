@@ -320,7 +320,7 @@ export default function Dashboard({ user, onNavigateAdmin, onNavigateCeo, onNavi
               </button>
             )}
 
-            {/* Painel Verti: demonstração com dados fictícios, só para poderes plenos */}
+            {/* Painel Verti: relatórios das obras, só para poderes plenos (o banco confere de novo: verti_pode_ver) */}
             {profile?.power_level === 'plenos' && (
               <button
                 onClick={onNavigateVerti}
@@ -333,10 +333,9 @@ export default function Dashboard({ user, onNavigateAdmin, onNavigateCeo, onNavi
                 </div>
                 <h3 className="text-neutral-900 font-bold text-base mb-1">
                   Painel Verti
-                  <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide bg-neutral-900 text-white rounded px-1.5 py-0.5">Demonstração</span>
                 </h3>
                 <p className="text-neutral-800 text-xs leading-relaxed">
-                  Pendências dos grupos de obras e fornecedores
+                  Resumo diário de todas as obras
                 </p>
               </button>
             )}
